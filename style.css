@@ -3138,3 +3138,7 @@ body:has(> .portal-neural-page) {isolation:isolate;}
  .booking-table tbody [data-booking-channels] {grid-column:1/-1;}
  .booking-table tbody .booking-toggle {justify-content:flex-end;}
 }
+
+.booking-match-queue {display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;padding:.45rem .75rem;border:1px solid var(--line);border-radius:.65rem;background:var(--soft-active);}
+.booking-match-queue > span {display:inline-flex;align-items:center;gap:.4rem;}
+.booking-match-position {margin-inline-start:.35rem;color:var(--muted);font-size:.78rem;white-space:nowrap;}

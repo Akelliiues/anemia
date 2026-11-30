@@ -1,4 +1,20 @@
 <?php if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; } ?>
+<?php
+$pendingCodes=[];
+foreach ($facilities as $unit) {
+    if ((!$ownFacility || $unit['code']===$grant['scope_code']) &&
+        $unit['facility_key']===anemiaUnmatchedFacilityKey($unit['code'])) {
+        $pendingCodes[]=$unit['code'];
+    }
+}
+$matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query($bookingFilters+['booking_page'=>$bookingPage,'booking_match'=>$code]).'#booking-match-heading';
+?>
+<?php if (!$bookingMatch && $pendingCodes): ?>
+ <div class="booking-match-queue">
+  <span><?= workspaceIcon('link') ?> รอจับคู่ในหน้านี้ <strong><?= count($pendingCodes) ?></strong> แห่ง</span>
+  <a class="action" href="<?= esc($matchingUrl($pendingCodes[0])) ?>">เริ่มจับคู่ <?= workspaceIcon('next') ?></a>
+ </div>
+<?php endif; ?>
 <?php if ($bookingMatch): ?>
  <?php
   $linked=$db->query('SELECT facility_key,code FROM anemia_network_facility')->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -16,10 +32,16 @@
   }
   uasort($available,static fn(array $a,array $b): int=>($b[1]<=>$a[1]) ?: strcmp($a[0][0],$b[0][0]));
   $matchReturn='dashboard.php?'.http_build_query($bookingFilters+['booking_page'=>$bookingPage]);
+  $matchPosition=array_search($bookingMatch['code'],$pendingCodes,true);
+  $nextMatch=$matchPosition!==false?($pendingCodes[$matchPosition+1]??null):null;
+  $skipUrl=$nextMatch!==null?$matchingUrl($nextMatch):$matchReturn;
+
  ?>
  <section class="card booking-match-panel" aria-labelledby="booking-match-heading">
   <div class="booking-match-heading">
-   <h3 id="booking-match-heading"><?= workspaceIcon('link') ?> จับคู่หน่วยบริการ</h3>
+   <h3 id="booking-match-heading"><?= workspaceIcon('link') ?> จับคู่หน่วยบริการ
+    <?php if ($matchPosition!==false): ?><small class="booking-match-position"><?= $matchPosition+1 ?> / <?= count($pendingCodes) ?> ในหน้านี้</small><?php endif; ?>
+   </h3>
    <a class="action" href="<?= esc($matchReturn) ?>"><?= workspaceIcon('back') ?> กลับรายการ</a>
   </div>
   <div class="booking-match-comparison">
@@ -51,12 +73,13 @@
        <?php endforeach; ?>
       </fieldset>
       <div class="booking-match-actions">
-       <a class="action" href="<?= esc($matchReturn) ?>">ข้ามไว้ก่อน</a>
-       <button class="action primary" type="submit"><?= workspaceIcon('link') ?> ยืนยันการจับคู่</button>
+       <a class="action" href="<?= esc($skipUrl) ?>">ข้ามไว้ก่อน</a>
+       <button class="action primary" type="submit" <?= $nextMatch!==null?'name="next_match" value="'.esc($nextMatch).'"':'' ?>><?= workspaceIcon('link') ?> <?= $nextMatch!==null?'บันทึกและไปต่อ':'ยืนยันการจับคู่' ?></button>
       </div>
      </form>
     <?php else: ?>
      <p class="notice">ไม่มีรายการที่เลือกได้ในพื้นที่นี้ ให้คงสถานะรอจับคู่ไว้และแจ้งผู้ดูแลทะเบียนตรวจข้อมูลหน้าค้นหา</p>
+     <a class="action" href="<?= esc($skipUrl) ?>">ข้ามไว้ก่อน <?= workspaceIcon('next') ?></a>
     <?php endif; ?>
     <?php if ($occupied): ?>
      <details class="booking-match-occupied">

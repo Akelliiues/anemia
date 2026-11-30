@@ -3112,13 +3112,18 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 
 .booking-table-frame .booking-table {width:100%;min-width:0;table-layout:fixed;}
 .booking-table-frame .booking-table :is(th,td) {padding:.42rem .5rem;font-size:.92rem;line-height:1.45;white-space:normal;vertical-align:middle;}
-.booking-table th:first-child {width:33%;}
+.booking-table th:first-child {width:31%;}
 .booking-table th:nth-child(2) {width:12%;}
 .booking-table th:nth-child(3),.booking-table th:nth-child(4) {width:14%;}
 .booking-table th:nth-child(5) {width:11%;}
-.booking-table th:last-child {width:16%;}
+.booking-table th:last-child {width:18%;}
 .booking-settings-cell .action {padding:.35rem .5rem;font-size:inherit;white-space:nowrap;}
-.booking-table .booking-toggle {display:flex;width:100%;justify-content:flex-end;white-space:normal;text-align:right;padding-inline:0;}
+.booking-table .booking-toggle {display:flex;width:100%;justify-content:flex-end;gap:.35rem;text-align:right;padding-inline:0;}
+.booking-table [data-booking-label],.booking-table .booking-status-cell > span {font-size:.79rem;line-height:1.4;white-space:nowrap;}
+.booking-table .booking-toggle-track {width:2rem;height:1.15rem;padding:.14rem;}
+.booking-table .booking-toggle-track::after {width:.87rem;height:.87rem;}
+.booking-table .booking-toggle[aria-checked=true] .booking-toggle-track::after {transform:translateX(.85rem);}
+@media(max-width:420px) {.booking-table tbody .booking-status-cell {grid-column:1/-1;}}
 .booking-settings-dialog {position:fixed;inset:0;margin:auto;height:fit-content;width:min(31rem,calc(100% - 1.4rem));max-height:calc(100dvh - 1.4rem);padding:1rem 1.2rem;border:1px solid var(--line);border-radius:1rem;background:var(--soft-surface);color:var(--ink);box-shadow:var(--soft-raised);}
 .booking-settings-dialog::backdrop {background:#21163285;}
 .booking-settings-form {display:grid;gap:.6rem;}

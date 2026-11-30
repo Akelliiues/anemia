@@ -111,7 +111,7 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
   <th scope="row"><?= esc($displayName) ?><br><small><?= esc($facility['code']) ?></small></th>
   <td><?= esc($provinceNames[substr($facility['district'],0,2)]??'ไม่พบจังหวัด') ?><br><small><?= esc($districtLabel($facility['district'])) ?></small></td>
   <td data-booking-hub><?= $facility['kind']==='primary'?esc($facility['hub_name']??'รอกำหนดแม่ข่าย'):($facility['main_hospital']?'แม่ข่ายอำเภอ':'—') ?></td>
-  <td data-booking-channels><?= $hidden?'ไม่แสดงในหน้าค้นหา':($unmatched?'รอเชื่อมกับหน้าค้นหา':($flags['paused']?'พักรับชั่วคราว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง'))) ?></td>
+  <td data-booking-channels><?= $hidden?'ไม่แสดงในหน้าค้นหา':($unmatched?'รอเชื่อมกับหน้าค้นหา':($flags['paused']?'พักรับชั่วคราว':($channels?implode('',array_map(static fn(string $label): string=>'<span class="booking-channel">'.esc($label).'</span>',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง'))) ?></td>
   <td class="booking-settings-cell"><?php if ($canEdit): ?>
    <button type="button" class="action booking-settings-trigger" aria-haspopup="dialog"
     data-hidden="<?= $hidden?'1':'0' ?>" data-match-url="<?= $unmatched?esc($matchingUrl($facility['code'])):'' ?>"
@@ -306,7 +306,16 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    settings.dataset.appointment=enabled?'1':'0';
    settings.dataset.callback=data.callback?'1':'0';
    settings.dataset.resume='';
-   row.querySelector('[data-booking-channels]').textContent=enabled?(data.callback?'ขอนัดตรวจ · ติดต่อกลับ':'ขอนัดตรวจ'):'ติดต่อหน่วยบริการโดยตรง';
+   const channels=row.querySelector('[data-booking-channels]');
+   channels.textContent=enabled?'':'ติดต่อหน่วยบริการโดยตรง';
+   if(enabled){
+    for(const label of data.callback?['ขอนัดตรวจ','ติดต่อกลับ']:['ขอนัดตรวจ']){
+     const line=document.createElement('span');
+     line.className='booking-channel';
+     line.textContent=label;
+     channels.append(line);
+    }
+   }
    feedback.textContent=data.message;
   }catch(error){
    feedback.textContent=error.message;

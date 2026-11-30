@@ -1635,6 +1635,24 @@ button.workspace-identity:is(:hover,:focus-visible) {background:#ffffff24;}
 [data-anemia-theme=dark] .facility-card-button:is(:hover,:focus-visible) {background:#3c2b50;border-color:#ba9ee3;}
 @media(max-width:480px){.facility-card-button .iconbox {width:34px;height:34px;} .facility-card-button {gap:.45rem;}}
 
+.signal-dialog.facility-request-dialog {
+ width:min(42rem,calc(100% - 1.5rem));
+ max-height:calc(100dvh - 1.5rem);
+ margin:auto;
+ padding:clamp(.8rem,2.8vw,1.4rem);
+ overflow:auto;
+ overscroll-behavior:contain;
+ background:var(--soft-surface,#f4f1f9);
+ color:var(--ink);
+ border-color:var(--line);
+}
+.facility-request-heading {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:.65rem;min-width:0;background:transparent;border:0;}
+.facility-request-heading .iconbox,.facility-request-heading form {margin:0;}
+.facility-request-heading h2 {margin:0;font-size:clamp(1.2rem,4vw,1.65rem);line-height:1.35;}
+.facility-request-heading p {margin:.2rem 0 0;overflow-wrap:anywhere;}
+.facility-request-heading button {padding:.55rem;min-width:44px;min-height:44px;}
+.facility-request-dialog .facility-request-form {padding:clamp(.7rem,2vw,1rem);}
+.facility-request-dialog #request-start-status:empty {display:none;}
 .facility-request-form {display:grid;gap:.75rem;margin-top:.75rem;}
 .facility-request-form > label {display:grid;gap:.3rem;}
 .facility-request-form input:not([type=checkbox]) {width:100%;margin:0;min-height:44px;}

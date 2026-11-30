@@ -758,7 +758,8 @@ function pickRequestDate(calendar,date){
 const testAppointmentOtp=new URLSearchParams(location.search).get('test-otp')==='1';
 function facilityRequestForm(site,kind,bookingTrial=false){
  const appointment=kind==='appointment';
- set(panel(`${backRow()}${pageHeading(appointment?'calendar':'phone',bookingTrial?'ทดลองขอนัดตรวจ':appointment?'ขอนัดเข้าตรวจ':'ฝากเบอร์ให้ติดต่อกลับ',escapeDirectoryText(site.name))}
+ const siteName=escapeDirectoryText(site.name);
+ const formMarkup=`
  <form class="card facility-request-form" id="facility-request-form" data-facility-index="${site.index}" data-kind="${kind}" data-booking-trial="${bookingTrial?'1':'0'}" autocomplete="off">
   <p class="notice">${bookingTrial?'ใช้ข้อมูลติดต่อจำลอง คำขอเข้าคิวทดสอบและไม่มีการส่ง SMS':testAppointmentOtp?'โหมดทดสอบ ชื่อและเบอร์ที่กรอกจะบันทึกในคิวทดสอบ โดยไม่มีการส่ง SMS':'โครงการใช้ชื่อและเบอร์โทรเพื่อประสานเรื่องการตรวจ และใช้เบอร์โทรเพื่อส่งรหัสยืนยันทาง SMS'}</p>
   <fieldset class="facility-request-details"><legend>${icon('person')}ข้อมูลติดต่อ</legend>
@@ -781,8 +782,31 @@ function facilityRequestForm(site,kind,bookingTrial=false){
    <div class="actions"><button class="action primary" type="submit">${icon('check')}ยืนยันและส่งคำขอ</button>
    <button class="action" type="button" data-go="edit-request-phone">${icon('arrow')}${bookingTrial?'กลับไปแก้วันที่หรือขอรหัสใหม่':'แก้ข้อมูลหรือขอรหัสใหม่'}</button></div>
   </fieldset>
- </form>`));
- if(appointment)renderRequestCalendar(document.querySelector('.request-calendar'));
+ </form>`;
+ if(!appointment){
+  set(panel(`${backRow()}${pageHeading('phone','ฝากเบอร์ให้ติดต่อกลับ',siteName)}${formMarkup}`));
+  return;
+ }
+ main.insertAdjacentHTML('beforeend',`<dialog class="signal-dialog facility-request-dialog" id="facility-request-dialog" aria-labelledby="facility-request-title">
+  <header class="facility-request-heading">
+   ${box('calendar')}
+   <div><h2 id="facility-request-title">${bookingTrial?'ทดลองขอนัดตรวจ':'ขอนัดเข้าตรวจ'}</h2>
+   <p data-request-facility-name>${siteName}</p></div>
+   <form method="dialog"><button type="submit" class="action" aria-label="ปิดแบบฟอร์มขอนัด" autofocus>${icon('close')}</button></form>
+  </header>
+  ${formMarkup}
+ </dialog>`);
+ const dialog=main.querySelector('#facility-request-dialog');
+ const form=dialog.querySelector('#facility-request-form');
+ renderRequestCalendar(form.querySelector('.request-calendar'));
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.addEventListener('cancel',event=>{
+  if(form.dataset.busy==='1')event.preventDefault();
+ });
+ dialog.querySelector('form[method="dialog"]').addEventListener('submit',event=>{
+  if(form.dataset.busy==='1')event.preventDefault();
+ });
+ dialog.showModal();
 
 }
 function setRequestVerification(form,verifying,last4='',demoCode=''){
@@ -919,7 +943,7 @@ async function offerBookingAlternatives(form){
    if(!event.target.value)return;
    const site=searchableDirectory[Number(event.target.value)];
    form.dataset.facilityIndex=site.index;
-   const heading=form.closest('.panel')?.querySelector('.page-heading p');
+   const heading=form.closest('dialog, .panel')?.querySelector('[data-request-facility-name], .page-heading p');
    if(heading)heading.textContent=site.name;
    delete form.dataset.token;
    delete form.dataset.otpMode;

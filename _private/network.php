@@ -33,6 +33,7 @@ function anemiaManageNetworkScope(bool $admin,?array $grant): array
 {
     if ($admin) return ['1=1',[]];
     return match ($grant['scope_kind'] ?? '') {
+        'region'=>['EXISTS (SELECT 1 FROM anemia_province scope_province WHERE scope_province.code=LEFT(f.district,2) AND scope_province.region=?)',[$grant['scope_code']]],
         'province'=>['LEFT(f.district,2)=?',[$grant['scope_code']]],
         'district'=>['f.district=?',[$grant['scope_code']]],
         default=>['1=0',[]],
@@ -58,6 +59,11 @@ function anemiaEnsureBooking(PDO $db): void
         $db->query("SELECT RELEASE_LOCK(CONCAT(DATABASE(), ':anemia-booking-index'))")->closeCursor();
     }
     $db->exec('INSERT IGNORE INTO anemia_schema (version) VALUES (31)');
+}
+
+function anemiaUnmatchedFacilityKey(string $code): string
+{
+    return hash('sha256','hcode-unmatched:'.$code);
 }
 
 function anemiaBookingFlags(array $facility,string $today): array
@@ -99,7 +105,7 @@ function anemiaSaveBooking(PDO $db,bool $admin,?array $grant,string $staff,array
     if (!is_string($code) || !preg_match('/^[0-9]{1,12}$/D',$code)) throw new DomainException('กรุณาเลือกหน่วยบริการ');
     [$scope,$params]=($grant['scope_kind']??'')==='facility' && !$admin
         ? ['f.code=?',[$grant['scope_code']]]:anemiaManageNetworkScope($admin,$grant);
-    $query=$db->prepare("SELECT f.kind,".anemiaEffectiveHub('f')." AS effective_hub,b.appointment,b.callback,b.paused_until
+    $query=$db->prepare("SELECT f.facility_key,f.kind,".anemiaEffectiveHub('f')." AS effective_hub,b.appointment,b.callback,b.paused_until
         FROM anemia_network_facility f LEFT JOIN anemia_network_booking b ON b.facility_code=f.code WHERE f.code=? AND $scope FOR UPDATE");
     $query->execute([$code,...$params]);
     $facility=$query->fetch(PDO::FETCH_ASSOC);
@@ -117,6 +123,7 @@ function anemiaSaveBooking(PDO $db,bool $admin,?array $grant,string $staff,array
         throw new DomainException('กรุณาเลือกวันเปิดรับอีกครั้งหลังวันนี้');
     }
     if ($appointment || $callback) {
+        if ($facility['facility_key']===anemiaUnmatchedFacilityKey($code)) throw new DomainException('กรุณาจับคู่หน่วยบริการกับสารบบหน้าบ้านก่อนเปิดรับ');
         if ($facility['kind']==='primary' && !$facility['effective_hub']) throw new DomainException('กรุณากำหนดโรงพยาบาลแม่ข่ายก่อนเปิดรับ');
         $owner=$db->prepare('SELECT '.anemiaBookingOwnerSql().' FROM anemia_network_facility f WHERE f.code=?');
         $owner->execute([$code]);
@@ -158,7 +165,7 @@ function anemiaSaveNetwork(PDO $db,bool $admin,?array $grant,string $staff,array
         $kind=$input['scope_kind']??null;
         $code=$input['scope_code']??null;
         if (!is_string($username) || !preg_match('/^[a-z0-9._-]{3,40}$/D',$username) || !is_string($code) ||
-            !in_array($kind,['province','district','facility','remove'],true)) throw new DomainException('ตรวจบัญชีและขอบเขตสิทธิ์');
+            !in_array($kind,['region','province','district','facility','remove'],true)) throw new DomainException('ตรวจบัญชีและขอบเขตสิทธิ์');
         $exists=$db->prepare("SELECT username FROM anemia_staff WHERE username=? AND role<>'account_admin'");
         $exists->execute([$username]);
         if (!$exists->fetchColumn()) throw new DomainException('ไม่พบบัญชีเจ้าหน้าที่');
@@ -170,10 +177,12 @@ function anemiaSaveNetwork(PDO $db,bool $admin,?array $grant,string $staff,array
             $new=null;
         } else {
             $check=$db->prepare(match ($kind) {
+                'region'=>'SELECT region FROM anemia_province WHERE region=? LIMIT 1',
                 'province'=>'SELECT code FROM anemia_province WHERE code=?',
                 'district'=>'SELECT district FROM anemia_network_facility WHERE district=? LIMIT 1',
                 'facility'=>'SELECT code FROM anemia_network_facility WHERE code=?',
             });
+            if ($kind==='region' && !preg_match('/^(?:[1-9]|1[0-3])$/D',$code)) throw new DomainException('กรุณาใช้หมายเลขเขตสุขภาพ 1–13');
             $check->execute([$code]);
             if (!$check->fetchColumn()) throw new DomainException('ไม่พบพื้นที่หรือหน่วยบริการในทะเบียน');
             $db->prepare('INSERT INTO anemia_network_grant VALUES (?,?,?) ON DUPLICATE KEY UPDATE scope_kind=VALUES(scope_kind),scope_code=VALUES(scope_code)')->execute([$username,$kind,$code]);

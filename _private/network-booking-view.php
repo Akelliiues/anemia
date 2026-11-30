@@ -6,11 +6,12 @@
   $flags=anemiaBookingFlags($facility,date('Y-m-d'));
   $channels=array_filter(['ขอนัดตรวจ'=>$flags['appointment'],'ติดต่อกลับ'=>$flags['callback']]);
   $enabled=(bool)$channels;
+  $unmatched=$facility['facility_key']===anemiaUnmatchedFacilityKey($facility['code']);
   $canEdit=!$ownFacility || $facility['code']===$grant['scope_code'];
  ?><tr>
   <th scope="row"><?= esc($facility['name']) ?><br><small><?= $facility['kind']==='primary'?'รพ.สต.':'โรงพยาบาล' ?> · <?= esc($facility['code']) ?></small></th>
   <td><?= $facility['kind']==='primary'?esc($facility['hub_name']??'รอกำหนดแม่ข่าย'):'—' ?></td>
-  <td data-booking-channels><?= $flags['paused']?'พักรับชั่วคราว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง') ?></td>
+  <td data-booking-channels><?= $unmatched?'รอจับคู่สารบบหน้าบ้าน':($flags['paused']?'พักรับชั่วคราว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง')) ?></td>
   <td><?php if ($canEdit): ?>
    <details><summary class="action"><?= workspaceIcon('edit') ?> ตั้งค่า</summary>
     <form method="post" class="network-form">

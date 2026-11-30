@@ -63,7 +63,7 @@ if (!$bookingTab || $ownFacility || $provinceFilter!=='') {
     $bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at,'.anemiaBookingOwnerSql().' AS queue_owner':'';
     $bookingJoin=$bookingTab?' LEFT JOIN anemia_network_booking b ON b.facility_code=f.code':'';
     $limit=$bookingTab?' LIMIT 51 OFFSET '.(($bookingPage-1)*50):'';
-    $query=$db->prepare("SELECT f.code,f.name,f.kind,f.hub,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
+    $query=$db->prepare("SELECT f.code,f.facility_key,f.name,f.kind,f.hub,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
       (SELECT COUNT(*) FROM anemia_contact_queue q WHERE q.facility_key=f.facility_key AND q.state<>'closed') AS open_requests
       FROM anemia_network_facility f LEFT JOIN anemia_network_facility h ON h.code=".anemiaEffectiveHub('f')."
       $bookingJoin WHERE $where ORDER BY f.name,f.code$limit");
@@ -94,6 +94,39 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
  <?php endif; ?>
  <?php if ($isAdmin && !$bookingTab): ?>
  <div class="network-tools">
+ <details class="network-tool" id="network-registry" <?= isset($_SESSION['network_registry'])?'open':'' ?>>
+  <summary><?= workspaceIcon('upload') ?> <span>นำเข้าทะเบียนหน่วยบริการ</span></summary>
+  <div class="network-tool-body">
+   <p>ใช้ไฟล์ CSV แบบ UTF-8 ตามหัวตารางตัวอย่าง รหัสหน่วยบริการและรหัสอำเภอให้คงเลขศูนย์นำหน้า ประเภทใช้ hospital หรือ primary ช่องลำดับสารบบเว้นว่างได้</p>
+   <p><a href="https://hcode.moph.go.th/" target="_blank" rel="noopener noreferrer">ทะเบียน HCODE กระทรวงสาธารณสุข</a></p>
+   <form method="post" enctype="multipart/form-data" class="network-form">
+    <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+    <label>ไฟล์ทะเบียน CSV<input type="file" name="registry_file" accept=".csv,text/csv" required></label>
+    <div class="network-actions">
+     <a class="action" href="dashboard.php?view=network&amp;registry_template=1"><?= workspaceIcon('download') ?> ดาวน์โหลดหัวตาราง CSV</a>
+     <button type="submit" class="action" name="network_action" value="registry-preview"><?= workspaceIcon('eye') ?> ตรวจตัวอย่าง</button>
+    </div>
+   </form>
+   <?php if ($pendingRegistry=$_SESSION['network_registry']??null): ?>
+    <?php $counts=$pendingRegistry['counts']; ?>
+    <p role="status">เพิ่ม <?= number_format($counts['new']) ?> · ปรับปรุง <?= number_format($counts['changed']) ?> · ตรงกับทะเบียน <?= number_format($counts['unchanged']) ?> · รอจับคู่หน้าบ้าน <?= number_format($counts['unmatched']) ?></p>
+    <?php if ($pendingRegistry['samples']): ?>
+     <p class="notice">แสดงตัวอย่างสูงสุด 20 รายการ รายการเดิมที่ไม่มีในไฟล์จะยังอยู่ในทะเบียน</p>
+     <div class="tablewrap"><table class="admin-table">
+      <thead><tr><th>รหัส</th><th>หน่วยบริการ</th><th>อำเภอ</th><th>ผลตรวจ</th></tr></thead>
+      <tbody><?php foreach ($pendingRegistry['samples'] as [$code,$name,$district,$status,$unmatched]): ?>
+       <tr><td><?= esc($code) ?></td><td><?= esc($name) ?></td><td><?= esc($district) ?></td><td><?= ['new'=>'เพิ่ม','changed'=>'ปรับปรุง','unchanged'=>'ตรงกับทะเบียน'][$status] ?><?= $unmatched?' · รอจับคู่':'' ?></td></tr>
+      <?php endforeach; ?></tbody>
+     </table></div>
+    <?php endif; ?>
+    <form method="post" class="actions">
+     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+     <input type="hidden" name="registry_digest" value="<?= esc($pendingRegistry['digest']) ?>">
+     <button type="submit" class="action primary" name="network_action" value="registry-apply"><?= workspaceIcon('save') ?> ยืนยันนำเข้า</button>
+    </form>
+   <?php endif; ?>
+  </div>
+ </details>
  <details class="network-tool">
   <summary><?= workspaceIcon('hospital') ?> <span>เพิ่มหน่วยบริการ</span></summary>
   <div class="network-tool-body">
@@ -113,8 +146,8 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
   <form method="post" class="network-form network-tool-body">
    <input type="hidden" name="csrf" value="<?= esc($token) ?>"><input type="hidden" name="network_action" value="grant">
    <label>ชื่อบัญชี<input name="username" maxlength="40" required></label>
-   <label>ขอบเขต<select name="scope_kind"><option value="province">จัดการในจังหวัด</option><option value="district">จัดการในอำเภอ</option><option value="facility">คิวนัดของหน่วยบริการ</option><option value="remove">ถอนสิทธิ์เครือข่าย</option></select></label>
-   <label>รหัสจังหวัด อำเภอ หรือหน่วยบริการ<input name="scope_code" maxlength="12" inputmode="numeric"></label>
+   <label>ขอบเขต<select name="scope_kind"><option value="region">จัดการในเขตสุขภาพ</option><option value="province">จัดการในจังหวัด</option><option value="district">จัดการในอำเภอ</option><option value="facility">คิวนัดของหน่วยบริการ</option><option value="remove">ถอนสิทธิ์เครือข่าย</option></select></label>
+   <label>หมายเลขเขตสุขภาพ หรือรหัสจังหวัด อำเภอ หน่วยบริการ<input name="scope_code" maxlength="12" inputmode="numeric"></label>
    <div class="network-actions"><button type="submit" class="action primary"><?= workspaceIcon('save') ?>บันทึกสิทธิ์</button></div>
   </form>
  </details>

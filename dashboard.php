@@ -170,7 +170,7 @@ try {
     $grantQuery->execute([$staff]);
     $grant=$grantQuery->fetch(PDO::FETCH_ASSOC) ?: null;
     $canQueue=$isAdmin || ($grant['scope_kind']??'')==='facility';
-    $canNetwork=$isAdmin || in_array($grant['scope_kind']??'',['province','district','facility'],true);
+    $canNetwork=$isAdmin || in_array($grant['scope_kind']??'',['region','province','district','facility'],true);
     [$queueScope,$queueParams]=anemiaQueueNetworkScope($isAdmin,$grant);
     if ((in_array($view,['access','assessment','audit','sample','release','sample-settings','services','voice-coach','members','programme-report'],true) && !$isAdmin) ||
         (in_array($view,['contact-queue','scan-request','scanner-install'],true) && !$canQueue) || ($view==='network' && !$canNetwork)) {
@@ -335,6 +335,55 @@ try {
             header('Content-Disposition: attachment; filename="anemia-directory-index.json"');
             $directory=anemiaFacilityDirectory();
             echo json_encode(array_map(static fn($row,$index)=>['index'=>$index,'name'=>$row[0],'address'=>$row[1]],$directory,array_keys($directory)),JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+            exit;
+        }
+        if ($isAdmin && ($_GET['registry_template']??'')==='1') {
+            header('Content-Type: text/csv; charset=UTF-8');
+            header('Content-Disposition: attachment; filename="anemia-network-template.csv"');
+            echo "code,district,kind,name,directory_index\r\n";
+            exit;
+        }
+        $registryAction=$_POST['network_action']??null;
+        if ($_SERVER['REQUEST_METHOD']==='POST' && in_array($registryAction,['registry-preview','registry-apply'],true)) {
+            if (!$isAdmin || !is_string($_POST['csrf']??null) || !hash_equals($token,$_POST['csrf'])) {
+                http_response_code(403); exit('ไม่มีสิทธิ์หรือคำขอหมดอายุ');
+            }
+            require_once __DIR__.'/_private/network-registry.php';
+            try {
+                if ($registryAction==='registry-preview') {
+                    unset($_SESSION['network_registry']);
+                    $file=$_FILES['registry_file']??[];
+                    if (($file['error']??null)!==UPLOAD_ERR_OK || ($file['size']??0)>3*1024*1024 || !is_uploaded_file($file['tmp_name'])) {
+                        throw new DomainException('กรุณาเลือกไฟล์ CSV ขนาดไม่เกิน 3 MB');
+                    }
+                    $csv=file_get_contents($file['tmp_name']);
+                    if ($csv===false) throw new DomainException('อ่านไฟล์ทะเบียนไม่ได้');
+                    $plan=anemiaRegistryPlan($db,$csv);
+                    $_SESSION['network_registry']=['csv'=>$csv,'digest'=>hash('sha256',serialize($plan['rows'])),
+                        'counts'=>$plan['counts'],'samples'=>$plan['samples']];
+                } else {
+                    $pending=$_SESSION['network_registry']??null;
+                    if (!$pending || !is_string($_POST['registry_digest']??null) || !hash_equals($pending['digest'],$_POST['registry_digest'])) {
+                        throw new DomainException('กรุณาตรวจตัวอย่างไฟล์ก่อนนำเข้า');
+                    }
+                    usageAuditEnsure($db);
+                    $db->beginTransaction();
+                    $plan=anemiaRegistryPlan($db,$pending['csv'],true);
+                    if (!hash_equals($pending['digest'],hash('sha256',serialize($plan['rows'])))) {
+                        unset($_SESSION['network_registry']);
+                        throw new DomainException('ทะเบียนเปลี่ยนหลังตรวจตัวอย่าง กรุณาตรวจไฟล์อีกครั้ง');
+                    }
+                    anemiaRegistryApply($db,$plan);
+                    usageAuditWrite($db,$identity,'data-change','network-registry-import');
+                    $db->commit();
+                    unset($_SESSION['network_registry']);
+                    $_SESSION['network_notice']='นำเข้าทะเบียนแล้ว · เพิ่ม '.$plan['counts']['new'].' · ปรับปรุง '.$plan['counts']['changed'].' · รอจับคู่ '.$plan['counts']['unmatched'];
+                }
+            } catch (DomainException | PDOException $error) {
+                if ($db->inTransaction()) $db->rollBack();
+                $_SESSION['network_notice']=$error instanceof DomainException?$error->getMessage():'นำเข้าไม่ได้ กรุณาตรวจไฟล์แล้วลองอีกครั้ง';
+            }
+            header('Location: dashboard.php?view=network#network-registry',true,303);
             exit;
         }
         if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['network_action'])) {

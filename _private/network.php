@@ -184,7 +184,7 @@ function anemiaSaveBooking(PDO $db,bool $admin,?array $grant,string $staff,array
         ->execute([$code,(int)$appointment,(int)$callback,$resume?:null]);
     $db->prepare("INSERT INTO anemia_network_audit(actor,action_name,target,old_value,new_value,changed_at) VALUES (?,'booking',?,?,?,NOW())")
         ->execute([$staff,$code,implode(':',[(int)$facility['appointment'],(int)$facility['callback'],$facility['paused_until']]),implode(':',[(int)$appointment,(int)$callback,$resume])]);
-    if (($appointment || $callback) && empty($facility['queue_owner'])) return 'บันทึกการเปิดรับล่วงหน้าแล้ว · รอผู้รับผิดชอบคิว';
+    if (($appointment || $callback) && empty($facility['queue_owner'])) return 'รอผู้รับผิดชอบคิว';
     return $toggle===null?'บันทึกสถานะรับคำขอออนไลน์แล้ว':($toggle?'เปิดรับจองออนไลน์แล้ว':'ปิดรับคำขอออนไลน์แล้ว');
 }
 

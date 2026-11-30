@@ -22,6 +22,27 @@ function programmeEscape(string $value): string
     return htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
 }
 
+function programmeIllustration(int $week): void
+{
+    $descriptions=[
+        1=>'นักเรียนหยุดพักบนบันไดและภาพประกอบเม็ดเลือดแดง',
+        2=>'โทรศัพท์และแว่นขยายสำหรับตรวจที่มาของข้อความ',
+        3=>'ขนมหนึ่งถุงแบ่งเป็นสองส่วน',
+        4=>'อาหารสองกล่องกับช้อนตวงเพื่อเทียบปริมาณ',
+        5=>'นักเรียนเล่าอาการให้เจ้าหน้าที่ฟัง',
+        6=>'แผนที่บนโทรศัพท์แสดงตำแหน่งหน่วยบริการ',
+        7=>'ปฏิทินและนาฬิกาสำหรับดูวันเวลานัด',
+        8=>'แบบประเมินข้างหลอดเก็บตัวอย่างเลือด',
+        9=>'ข้อความที่เพื่อนส่งมาและขวดอาหารเสริม',
+        10=>'มื้อกลางวันพร้อมผัก โปรตีน และผลไม้',
+        11=>'นักเรียนสองคนนั่งคุยกัน',
+        12=>'สมุดวางแผนและดินสอ',
+    ];
+    ?>
+    <img class="programme-illustration" src="programme-art/week-<?= $week ?>.webp" alt="<?= programmeEscape($descriptions[$week]) ?>" width="416" height="312" decoding="async">
+    <?php
+}
+
 function programmeFormFields(string $csrf,string $action,string $programmeVersion): void
 {
     ?>
@@ -138,7 +159,7 @@ if ($ready && $voiceWeek!==null) {
 <script src="theme.js?v=5"></script>
 <link rel="stylesheet" href="style.css?v=portal-ui-v136">
 <script defer src="installed-update.js"></script><script defer src="public-navigation.js?v=3"></script>
-<link rel="stylesheet" href="participant-programme.css?v=8">
+<link rel="stylesheet" href="participant-programme.css?v=9">
 <script defer src="participant-programme.js?v=4"></script>
 </head>
 <body class="participant-profile-page programme-page">
@@ -195,10 +216,14 @@ if ($ready && $voiceWeek!==null) {
     </section>
     <?php if ($review!==null): ?>
       <section class="programme-card" aria-labelledby="programme-next">
-       <div class="programme-progress-line"><span class="programme-lesson-label">ทบทวน · สัปดาห์ที่ <?= $review ?></span>
-        <a href="<?= programmeEscape($programmeUrl) ?>#programme-next">กลับไปทำต่อ</a>
+       <div class="programme-lesson-heading">
+        <div>
+         <span class="programme-lesson-label">ทบทวน · สัปดาห์ที่ <?= $review ?></span>
+         <h2 id="programme-next"><?= programmeEscape($weekVoice['title']??$weeks[$review][0]) ?></h2>
+         <a href="<?= programmeEscape($programmeUrl) ?>#programme-next">กลับไปทำต่อ</a>
+        </div>
+        <?php programmeIllustration($review); ?>
        </div>
-       <h2 id="programme-next"><?= programmeEscape($weekVoice['title']??$weeks[$review][0]) ?></h2>
        <?php $mediaPosition='start'; require __DIR__.'/_private/programme-voice-view.php'; ?>
        <p><?= nl2br(programmeEscape($weekVoice['summary']??($review===1?$intro:$readings[$review][0]))) ?></p>
        <?php $mediaPosition='middle'; require __DIR__.'/_private/programme-voice-view.php'; ?>
@@ -227,8 +252,13 @@ if ($ready && $voiceWeek!==null) {
       </section>
     <?php elseif ($next!==null): ?>
       <section class="programme-card<?= $next===1?' programme-lesson':'' ?>" aria-labelledby="programme-next">
-        <?php if ($next===1): ?><span class="programme-lesson-label">สัปดาห์ที่ 1</span><?php endif; ?>
-        <h2 id="programme-next"><?= $next===1?'':'สัปดาห์ที่ '.$next.' · ' ?><?= programmeEscape($weekVoice['title']??$weeks[$next][0]) ?></h2>
+        <div class="programme-lesson-heading">
+         <div>
+          <span class="programme-lesson-label">สัปดาห์ที่ <?= $next ?></span>
+          <h2 id="programme-next"><?= programmeEscape($weekVoice['title']??$weeks[$next][0]) ?></h2>
+         </div>
+         <?php programmeIllustration($next); ?>
+        </div>
 
         <?php $mediaPosition='start'; require __DIR__.'/_private/programme-voice-view.php'; ?>
         <?php if ($next===1): ?>

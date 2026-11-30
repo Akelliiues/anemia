@@ -1,4 +1,11 @@
 (() => {
+ const selected=document.querySelector('.programme-step[aria-current]');
+ if(selected){
+  const strip=selected.parentElement;
+  if(strip.scrollWidth>strip.clientWidth){
+   strip.scrollLeft=selected.offsetLeft-strip.firstElementChild.offsetLeft-(strip.clientWidth-selected.offsetWidth)/2;
+  }
+ }
  const lesson=document.querySelector('.programme-lesson');
  if(!lesson)return;
  const video=lesson.querySelector('video');

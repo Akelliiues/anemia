@@ -105,13 +105,16 @@ if ($account!==null) {
 }
 $next=anemiaProgrammeNextWeek($completed);
 $phase=!isset($assessments['before'])?'before':($next===null && !isset($assessments['after'])?'after':null);
+$requestedWeek=filter_input(INPUT_GET,'review',FILTER_VALIDATE_INT);
+$review=$ready && in_array($requestedWeek,$completed,true)?$requestedWeek:null;
+$voiceWeek=$review??($phase===null?$next:null);
 $weekVoice=null;
-if ($ready && $phase===null && $next!==null) {
+if ($ready && $voiceWeek!==null) {
     try {
         require_once __DIR__.'/_private/voice-coach.php';
         anemiaEnsureVoiceCoach($db);
         $query=$db->prepare("SELECT display_text,audio IS NOT NULL AS has_audio FROM anemia_voice_coach WHERE slot=? AND edition='published'");
-        $query->execute(['week-'.$next]);
+        $query->execute(['week-'.$voiceWeek]);
         $weekVoice=$query->fetch(PDO::FETCH_ASSOC);
     } catch (Throwable $error) {
         error_log('Anemia programme Voice Coach: '.get_class($error));
@@ -128,8 +131,8 @@ if ($ready && $phase===null && $next!==null) {
 <script src="theme.js?v=5"></script>
 <link rel="stylesheet" href="style.css?v=portal-ui-v136">
 <script defer src="installed-update.js"></script><script defer src="public-navigation.js?v=3"></script>
-<link rel="stylesheet" href="participant-programme.css?v=7">
-<script defer src="participant-programme.js?v=2"></script>
+<link rel="stylesheet" href="participant-programme.css?v=8">
+<script defer src="participant-programme.js?v=3"></script>
 </head>
 <body class="participant-profile-page programme-page">
 <?php $publicNavPage='programme'; require __DIR__.'/_private/public-subpage-header.php'; ?>
@@ -138,7 +141,7 @@ if ($ready && $phase===null && $next!==null) {
   <header class="programme-heading">
     <div class="programme-orbits" aria-hidden="true"><i></i><i></i><i></i></div>
     <h1 class="title">กิจกรรมเรียนรู้ 12 สัปดาห์</h1>
-    <p>ทำแบบประเมินก่อนเริ่ม บันทึกกิจกรรมตามลำดับ และตอบแบบประเมินหลังทำครบ คุณเลือกเวลาทำกิจกรรมแต่ละสัปดาห์ได้เอง</p>
+    <p>เรียนตามลำดับสัปดาห์ ในเวลาที่คุณสะดวก</p>
     <p class="programme-draft"><strong>ฉบับทดลอง</strong> กิจกรรมและแบบประเมินนี้จัดทำเพื่อทดลองระบบ อยู่ระหว่างรอเครื่องมือที่โครงการอนุมัติ คะแนนใช้ทบทวนความรู้และไม่ใช้วินิจฉัยภาวะโลหิตจาง</p>
   </header>
   <?php if ($schoolRooms): ?>
@@ -160,14 +163,40 @@ if ($ready && $phase===null && $next!==null) {
       <a class="action primary" href="participant-account.php?return=programme">เข้าสู่ระบบหรือสมัครบัญชี</a>
     </section>
   <?php elseif ($ready): ?>
-    <section class="programme-card" aria-labelledby="programme-progress-label">
-      <h2 id="programme-progress-label">ความคืบหน้าของฉัน</h2>
+    <section class="programme-card programme-navigation" aria-labelledby="programme-progress-label">
+      <div class="programme-progress-line">
+       <h2 id="programme-progress-label">ความคืบหน้าของฉัน</h2>
+       <strong><?= count($completed) ?> / <?= count($weeks) ?> สัปดาห์</strong>
+      </div>
       <progress value="<?= count($completed) ?>" max="<?= count($weeks) ?>" aria-labelledby="programme-progress-label"></progress>
-      <p>บันทึกแล้ว <?= count($completed) ?> จาก <?= count($weeks) ?> กิจกรรม</p>
-      <?php if ($activeRoom && str_starts_with($programmeVersion,'school-')): ?><p>รับ 1 แต้มเมื่อผ่านแต่ละสัปดาห์ครั้งแรกในกิจกรรมโรงเรียน</p><?php endif; ?>
-      <p>ก่อนเริ่ม · <?= isset($assessments['before'])?'ส่งแล้ว':'ยังไม่ได้ส่ง' ?> <span aria-hidden="true"> | </span> หลังจบ · <?= isset($assessments['after'])?'ส่งแล้ว':'ยังไม่ได้ส่ง' ?></p>
+      <nav class="programme-step-list" aria-label="เลือกสัปดาห์">
+       <?php foreach ($weeks as $week=>[$title]):
+        $done=in_array($week,$completed,true);
+        $current=$phase===null && $week===$next;
+        $selected=$week===($review??($phase===null?$next:null));
+        $label='สัปดาห์ที่ '.$week.' · '.$title.' · '.($done?'ทำแล้ว':($current?'ทำต่อ':'ยังไม่เปิด'));
+        $href=$current?($review?$programmeUrl.'#programme-next':'#programme-next'):$programmeUrl.(str_contains($programmeUrl,'?')?'&':'?').'review='.$week.'#programme-next';
+       ?>
+        <?php if ($done || $current): ?>
+         <a class="programme-step <?= $done?'is-done':'is-current' ?>" href="<?= programmeEscape($href) ?>" <?= $selected?'aria-current="step"':'' ?> aria-label="<?= programmeEscape($label) ?>" title="<?= programmeEscape($label) ?>"><?= $week ?> <?= workspaceIcon($done?'check':'play') ?></a>
+        <?php else: ?>
+         <span class="programme-step is-locked" title="<?= programmeEscape($label) ?>"><span class="sr-only"><?= programmeEscape($label) ?></span><span aria-hidden="true"><?= $week ?> <?= workspaceIcon('lock') ?></span></span>
+        <?php endif; ?>
+       <?php endforeach; ?>
+      </nav>
+      <?php if ($activeRoom && str_starts_with($programmeVersion,'school-')): ?><small>รับ 1 แต้มเมื่อผ่านแต่ละสัปดาห์ครั้งแรก</small><?php endif; ?>
     </section>
-    <?php if ($phase!==null): ?>
+    <?php if ($review!==null): ?>
+      <section class="programme-card" aria-labelledby="programme-next">
+       <div class="programme-progress-line"><span class="programme-lesson-label">ทบทวน · สัปดาห์ที่ <?= $review ?></span>
+        <a href="<?= programmeEscape($programmeUrl) ?>#programme-next">กลับไปทำต่อ</a>
+       </div>
+       <h2 id="programme-next"><?= programmeEscape($weeks[$review][0]) ?></h2>
+       <p><?= programmeEscape($review===1?$intro:$readings[$review][0]) ?></p>
+       <p><strong>ลองทำ</strong> · <?= programmeEscape($weeks[$review][1]) ?></p>
+       <?php require __DIR__.'/_private/programme-voice-view.php'; ?>
+      </section>
+    <?php elseif ($phase!==null): ?>
       <section class="programme-card" aria-labelledby="programme-next">
         <h2 id="programme-next"><?= $phase==='before'?'แบบประเมินก่อนเริ่ม':'แบบประเมินหลังจบ' ?></h2>
         <p>เลือกคำตอบหนึ่งข้อในแต่ละคำถาม ระบบจะแสดงคะแนนทั้งสองครั้งหลังส่งแบบประเมินหลังจบ</p>
@@ -208,22 +237,14 @@ if ($ready && $phase===null && $next!==null) {
           <button class="action" type="button" data-lesson-read hidden>อ่านสรุปแล้ว</button>
          </details>
         <?php else: [$reading,$prompt,$right,$wrong,$explanation]=$readings[$next]; ?>
-         <h3>อ่านแล้วลองนึกตาม</h3><p><?= programmeEscape($reading) ?></p>
+         <details class="programme-reading"><summary>อ่านบทเรียนและแหล่งข้อมูล</summary><p><?= programmeEscape($reading) ?></p>
          <?php if (in_array($next,[3,4],true)): ?><a class="programme-resource" href="https://www.fda.gov/food/nutrition-facts-label/serving-size-nutrition-facts-label">ดูตัวอย่างการอ่านฉลากจาก FDA (ภาษาอังกฤษ)</a>
          <?php elseif ($next===2): ?><a class="programme-resource" href="https://medlineplus.gov/evaluatinghealthinformation.html">อ่านวิธีเช็กข้อมูลสุขภาพ (ภาษาอังกฤษ)</a>
          <?php elseif (in_array($next,[5,7],true)): ?><a class="programme-resource" href="https://medlineplus.gov/talkingwithyourdoctor.html">อ่านวิธีเตรียมคำถามก่อนไปพบแพทย์ (ภาษาอังกฤษ)</a>
          <?php elseif (in_array($next,[8,11],true)): ?><a class="programme-resource" href="https://www.who.int/news-room/fact-sheets/detail/anaemia">อ่านเพิ่มเติมเรื่องโลหิตจางจาก WHO (ภาษาอังกฤษ)</a>
          <?php elseif (in_array($next,[4,9,10],true)): ?><a class="programme-resource" href="https://ods.od.nih.gov/factsheets/Iron-Consumer/">อ่านเพิ่มเติมเรื่องธาตุเหล็กจาก NIH (ภาษาอังกฤษ)</a><?php endif; ?>
-         <?php if ($weeks[$next][2]!==''): ?><a class="programme-resource" href="<?= programmeEscape($weeks[$next][2]) ?>" target="_blank" rel="noopener">เปิดหน้าที่ใช้ทำกิจกรรม (แท็บใหม่)</a><?php endif; endif; ?>
-        <?php if ($weekVoice): ?>
-         <section class="programme-reading">
-          <h3><?= workspaceIcon('play') ?> Voice Coach ประจำสัปดาห์</h3>
-          <p><?= programmeEscape($weekVoice['display_text']) ?></p>
-          <?php if ($weekVoice['has_audio']): ?>
-           <audio controls preload="none" src="voice-coach.php?audio=week-<?= $next ?>" aria-label="ฟังคำแนะนำประจำสัปดาห์"></audio>
-          <?php endif; ?>
-         </section>
-        <?php endif; ?>
+         <?php if ($weeks[$next][2]!==''): ?><a class="programme-resource" href="<?= programmeEscape($weeks[$next][2]) ?>" target="_blank" rel="noopener">เปิดหน้าที่ใช้ทำกิจกรรม (แท็บใหม่)</a><?php endif; ?></details><?php endif; ?>
+        <?php require __DIR__.'/_private/programme-voice-view.php'; ?>
         <p><strong>ลองทำ</strong> · <?= programmeEscape($weeks[$next][1]) ?></p>
         <form method="post" action="<?= programmeEscape($programmeUrl) ?>#programme-next">
           <?php programmeFormFields($csrf,'week',$programmeVersion); ?>
@@ -262,33 +283,6 @@ if ($ready && $phase===null && $next!==null) {
       </section>
     <?php endif; ?>
   <?php endif; ?>
-  <section aria-labelledby="programme-plan">
-   <details class="programme-roadmap">
-    <summary id="programme-plan">เปิดอ่านบทเรียนทั้ง 12 สัปดาห์</summary>
-    <ol class="programme-weeks">
-      <?php foreach ($weeks as $week=>[$title,$activity,$link]): ?>
-        <li <?= $ready && isset($assessments['before']) && $week===$next?'aria-current="step"':'' ?>>
-          <details>
-            <summary>
-              <span>สัปดาห์ที่ <?= $week ?> · <?= programmeEscape($title) ?></span>
-              <?php if (in_array($week,$completed,true)): ?><small>บันทึกแล้ว</small><?php endif; ?>
-            </summary>
-            <p><?= programmeEscape($week===1?$intro:$readings[$week][0]) ?></p>
-            <p><strong>ลองทำ</strong> · <?= programmeEscape($activity) ?></p>
-            <?php if ($week===1): ?>
-             <?php foreach (anemiaWeekOneQuestions() as [$prompt,,,$feedback]): ?>
-              <p><?= programmeEscape($prompt) ?></p><details><summary>ดูแนวคำตอบ</summary><p><?= programmeEscape($feedback) ?></p></details>
-             <?php endforeach; ?>
-            <?php else: ?>
-             <p><strong>ลองตอบ</strong> · <?= programmeEscape($readings[$week][1]) ?></p>
-             <details><summary>ดูแนวคำตอบ</summary><p><?= programmeEscape($readings[$week][4]) ?></p></details>
-            <?php endif; ?>
-          </details>
-        </li>
-      <?php endforeach; ?>
-    </ol>
-   </details>
-  </section>
 </article>
 </main>
 </body>

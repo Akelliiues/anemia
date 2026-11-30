@@ -95,22 +95,20 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
 ?>
 <section class="card admin-report stack network-panel">
  <h2><?= workspaceIcon('hospital') ?> เครือข่ายโรงพยาบาลและ รพ.สต.</h2>
+ <div class="network-booking-toolbar">
  <?php if (!$ownFacility): ?><nav class="actions" aria-label="จัดการเครือข่าย">
   <a class="action<?= !$bookingTab?' primary':'' ?>" href="dashboard.php?<?= esc(http_build_query(array_diff_key($bookingFilters,['network_tab'=>true]))) ?>" <?= !$bookingTab?'aria-current="page"':'' ?>><?= workspaceIcon('map') ?> แม่ข่าย</a>
   <a class="action<?= $bookingTab?' primary':'' ?>" href="dashboard.php?<?= esc(http_build_query($bookingFilters)) ?>" <?= $bookingTab?'aria-current="page"':'' ?>><?= workspaceIcon('calendar') ?> การรับจองออนไลน์</a>
  </nav><?php endif; ?>
- <?php if ($networkNotice!==''): ?><p role="status" class="status"><?= esc($networkNotice) ?></p><?php endif; ?>
  <?php if ($isAdmin && $bookingTab): $trialEnabled=anemiaBookingTrialEnabled($db); ?>
- <section class="card">
-  <h3><?= workspaceIcon('play') ?> ทดลองจองกับโรงพยาบาล</h3>
-  <p>เปิดให้ทดลองกับโรงพยาบาลในทะเบียนที่มีเจ้าหน้าที่รับผิดชอบและยังไม่เปิดรับนัดจริง คำขอใช้ข้อมูลจำลองและเข้าคิวทดสอบ</p>
-  <form method="post" class="actions">
+  <form method="post" class="actions network-trial-actions">
    <input type="hidden" name="csrf" value="<?= esc($token) ?>"><input type="hidden" name="network_action" value="booking-trial">
    <button class="action<?= $trialEnabled?'':' primary' ?>" name="trial_enabled" value="<?= $trialEnabled?'0':'1' ?>"><?= workspaceIcon('power') ?> <?= $trialEnabled?'ปิดทดลองจอง':'เปิดทดลองจอง' ?></button>
    <a class="action" href="dashboard.php?view=contact-queue&amp;demo=1"><?= workspaceIcon('history') ?> เปิดคิวทดสอบ</a>
   </form>
- </section>
  <?php endif; ?>
+ </div>
+ <?php if ($networkNotice!==''): ?><p role="status" class="status"><?= esc($networkNotice) ?></p><?php endif; ?>
  <?php if ($isAdmin && !$bookingTab): ?>
  <div class="network-tools">
  <details class="network-tool" id="network-registry" <?= isset($_SESSION['network_registry'])?'open':'' ?>>

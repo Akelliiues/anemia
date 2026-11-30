@@ -150,9 +150,24 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    <label><input type="checkbox" name="appointment" value="1"> รับขอนัดตรวจ</label>
    <label><input type="checkbox" name="callback" value="1"> รับคำขอติดต่อกลับ</label>
   </fieldset>
-  <label class="booking-settings-date">วันที่เปิดรับอีกครั้ง (ถ้าพักรับ)
-   <input type="date" name="resume" min="<?= date('Y-m-d',strtotime('+1 day')) ?>">
-  </label>
+  <fieldset class="booking-settings-date" data-earliest="<?= date('Y-m-d',strtotime('+1 day')) ?>">
+   <legend>วันที่เปิดรับอีกครั้ง (ถ้าพักรับ)</legend>
+   <input type="hidden" name="resume">
+   <div class="booking-thai-date">
+    <label>วัน<select name="resume_day">
+     <option value="">วัน</option>
+     <?php foreach (range(1,31) as $day): ?><option value="<?= $day ?>"><?= $day ?></option><?php endforeach; ?>
+    </select></label>
+    <label>เดือน<select name="resume_month">
+     <option value="">เดือน</option>
+     <?php foreach (range(1,12) as $month): ?><option value="<?= $month ?>"><?= esc(explode(' ',workspaceThaiMonth(sprintf('2000-%02d',$month)))[0]) ?></option><?php endforeach; ?>
+    </select></label>
+    <label>ปี พ.ศ.<select name="resume_year">
+     <option value="">ปี พ.ศ.</option>
+     <?php $year=(int)date('Y'); foreach (range($year,$year+10) as $calendarYear): ?><option value="<?= $calendarYear ?>"><?= $calendarYear+543 ?></option><?php endforeach; ?>
+    </select></label>
+   </div>
+  </fieldset>
   <div class="booking-settings-footer">
    <small>คำขอเดิมที่ยังเปิด <span data-booking-requests></span> รายการ</small>
    <button class="action primary" type="submit"><?= workspaceIcon('save') ?> บันทึก</button>
@@ -176,17 +191,48 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
 <script>
  const bookingSettingsDialog=document.querySelector('#booking-settings-dialog');
  if(bookingSettingsDialog){
+  const form=bookingSettingsDialog.querySelector('form');
+  const dateField=form.querySelector('.booking-settings-date');
+  const {resume,resume_day:day,resume_month:month,resume_year:year}=form.elements;
+  for(const field of [day,month,year])field.addEventListener('change',()=>day.setCustomValidity(''));
+  form.addEventListener('submit',event=>{
+   day.setCustomValidity('');
+   const parts=[year.value,month.value,day.value];
+   if(parts.every(value=>!value)){resume.value='';return;}
+   const [y,m,d]=parts.map(Number);
+   const date=new Date(Date.UTC(y,m-1,d));
+   const value=parts[0]+'-'+parts[1].padStart(2,'0')+'-'+parts[2].padStart(2,'0');
+   if(parts.some(value=>!value)||date.getUTCMonth()!==m-1||date.getUTCDate()!==d||value<dateField.dataset.earliest){
+    event.preventDefault();
+    day.setCustomValidity('กรุณาเลือกวัน เดือน และปีให้ครบ โดยเลือกวันที่หลังวันนี้');
+    day.reportValidity();
+    return;
+   }
+   resume.value=value;
+  });
   document.querySelector('.booking-table').addEventListener('click',event=>{
    const button=event.target.closest('.booking-settings-trigger');
    if(!button)return;
-   const form=bookingSettingsDialog.querySelector('form');
    form.elements.facility.value=button.dataset.facility;
    form.elements.appointment.checked=button.dataset.appointment==='1';
    form.elements.callback.checked=button.dataset.callback==='1';
-   form.elements.resume.value=button.dataset.resume;
+   resume.value=button.dataset.resume;
+   const [savedYear,savedMonth,savedDay]=resume.value.split('-');
+   if(savedYear && !Array.from(year.options).some(option=>option.value===savedYear)){
+    year.add(new Option(String(Number(savedYear)+543),savedYear));
+   }
+   year.value=savedYear||'';
+   month.value=savedMonth?String(Number(savedMonth)):'';
+   day.value=savedDay?String(Number(savedDay)):'';
+   day.setCustomValidity('');
    form.querySelector('[data-booking-name]').textContent=button.dataset.name;
    form.querySelector('[data-booking-requests]').textContent=button.dataset.requests;
    bookingSettingsDialog.showModal();
+  });
+  bookingSettingsDialog.addEventListener('click',event=>{
+   if(event.target!==bookingSettingsDialog)return;
+   const bounds=bookingSettingsDialog.getBoundingClientRect();
+   if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)bookingSettingsDialog.close();
   });
   bookingSettingsDialog.querySelector('[data-close-booking]').addEventListener('click',()=>bookingSettingsDialog.close());
  }

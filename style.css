@@ -3118,7 +3118,7 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .booking-table th:last-child {width:16%;}
 .booking-settings-cell .action {white-space:nowrap;}
 .booking-table .booking-toggle {display:flex;width:100%;justify-content:flex-end;white-space:normal;text-align:right;padding-inline:0;}
-.booking-settings-dialog {width:min(31rem,calc(100% - 1.4rem));max-height:calc(100dvh - 1.4rem);padding:1rem 1.2rem;border:1px solid var(--line);border-radius:1rem;background:var(--soft-surface);color:var(--ink);box-shadow:var(--soft-raised);}
+.booking-settings-dialog {position:fixed;inset:0;margin:auto;height:fit-content;width:min(31rem,calc(100% - 1.4rem));max-height:calc(100dvh - 1.4rem);padding:1rem 1.2rem;border:1px solid var(--line);border-radius:1rem;background:var(--soft-surface);color:var(--ink);box-shadow:var(--soft-raised);}
 .booking-settings-dialog::backdrop {background:#21163285;}
 .booking-settings-form {display:grid;gap:.6rem;}
 .booking-settings-heading,.booking-settings-footer {display:flex;align-items:center;justify-content:space-between;gap:.65rem;}
@@ -3127,8 +3127,12 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .booking-settings-channels {display:flex;flex-wrap:wrap;gap:.35rem .85rem;min-width:0;margin:0;padding:.35rem .65rem;border:1px solid var(--line);border-radius:.65rem;}
 .booking-settings-channels label {display:inline-flex;align-items:center;gap:.45rem;min-height:36px;}
 .booking-settings-channels input {accent-color:var(--violet);}
-.booking-settings-date {display:grid;gap:.25rem;}
-.booking-settings-date input {width:100%;min-height:40px;margin:0;}
+.booking-settings-date {margin:0;padding:0;border:0;min-width:0;}
+.booking-thai-date {display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.5fr) minmax(0,1fr);gap:.45rem;}
+.booking-thai-date label {display:grid;gap:.15rem;font-size:.83rem;}
+.booking-thai-date select {min-width:0;min-height:40px;margin:0;padding:.35rem;}
+.network-booking-toolbar {display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;}
+.network-trial-actions {margin-inline-start:auto;}
 @media(max-width:1100px) {
  .booking-table-frame .booking-table,.booking-table tbody {display:block;}
  .booking-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}

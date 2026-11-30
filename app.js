@@ -135,7 +135,7 @@ const voiceFallback={
 };
 let voiceCoachRequest;
 const audioUI=(key,homeCard=false,article=false)=>`<section class="${homeCard?'card':'status'} voice-coach" data-voice-coach="${key}" ${article?'data-voice-article hidden':''}>
- <div><strong>${box('sound')} ${homeCard?'ตัวอย่างคำแนะนำ':'คำแนะนำเพิ่มเติม'}</strong>
+ <div><strong>${box('sound')} ${homeCard?'ตัวอย่างคำแนะนำ':'Voice Coach : ฟังสิ คุณหมอจะเล่าให้ฟัง'}</strong>
  <p data-voice-copy>${voiceFallback[key]??''}</p><audio controls preload="none" hidden aria-label="ฟังคำแนะนำ"></audio>
  <small data-voice-error role="status"></small></div></section>`;
 function loadVoiceCoach(){

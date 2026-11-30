@@ -415,9 +415,10 @@ try {
                     $_SESSION['network_notice']=$bookingAction?anemiaSaveBooking($db,$isAdmin,$grant,$staff,$_POST,$toggleAction?$toggleValue==='1':null):anemiaSaveNetwork($db,$isAdmin,$grant,$staff,$_POST);
                 }
                 if ($toggleAction) {
-                    $query=$db->prepare('SELECT callback FROM anemia_network_booking WHERE facility_code=?');
+                    $query=$db->prepare("SELECT b.callback,".anemiaBookingOwnerSql()." AS queue_owner FROM anemia_network_booking b
+                        JOIN anemia_network_facility f ON f.code=b.facility_code WHERE b.facility_code=?");
                     $query->execute([$_POST['facility']]);
-                    $toggleCallback=(bool)$query->fetchColumn();
+                    $toggleState=$query->fetch(PDO::FETCH_ASSOC);
                 }
                 usageAuditWrite($db,$identity,'data-change','network-'.$_POST['network_action'],null,($toggleAction||$matchAction)?$_POST['facility']:null);
                 $db->commit();
@@ -431,7 +432,7 @@ try {
                 header('Content-Type: application/json; charset=UTF-8');
                 header('Cache-Control: no-store');
                 http_response_code($networkSaved?200:422);
-                echo json_encode(['message'=>$_SESSION['network_notice'],'enabled'=>$toggleValue==='1','callback'=>$toggleCallback??false],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+                echo json_encode(['message'=>$_SESSION['network_notice'],'enabled'=>$toggleValue==='1','callback'=>!empty($toggleState['callback']),'ready'=>!empty($toggleState['queue_owner'])],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
                 unset($_SESSION['network_notice']);
                 exit;
             }
@@ -1056,7 +1057,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v215">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v216">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>

@@ -58,6 +58,13 @@ function anemiaEnsureDistrictHospitals(PDO $db): void
     }
 }
 
+function anemiaDistrictHospitalCode(PDO $db,string $district): ?string
+{
+    $query=$db->prepare("SELECT IF(COUNT(*)=1,MIN(code),NULL) FROM anemia_network_facility WHERE district=? AND kind='hospital' AND main_hospital=1");
+    $query->execute([$district]);
+    return $query->fetchColumn()?:null;
+}
+
 function anemiaQueueNetworkScope(bool $admin,?array $grant): array
 {
     if ($admin) return ['1=1',[]];
@@ -143,11 +150,18 @@ function anemiaSaveBooking(PDO $db,bool $admin,?array $grant,string $staff,array
     if (!is_string($code) || !preg_match('/^[0-9]{1,12}$/D',$code)) throw new DomainException('กรุณาเลือกหน่วยบริการ');
     [$scope,$params]=($grant['scope_kind']??'')==='facility' && !$admin
         ? ['f.code=?',[$grant['scope_code']]]:anemiaManageNetworkScope($admin,$grant);
-    $query=$db->prepare("SELECT f.facility_key,f.kind,".anemiaEffectiveHub('f')." AS effective_hub,b.appointment,b.callback,b.paused_until
+    $query=$db->prepare("SELECT f.facility_key,f.kind,f.district,f.hub,f.main_hospital,".anemiaBookingOwnerSql()." AS queue_owner,".anemiaEffectiveHub('f')." AS effective_hub,b.appointment,b.callback,b.paused_until
         FROM anemia_network_facility f LEFT JOIN anemia_network_booking b ON b.facility_code=f.code WHERE f.code=? AND $scope FOR UPDATE");
     $query->execute([$code,...$params]);
     $facility=$query->fetch(PDO::FETCH_ASSOC);
     if (!$facility) throw new DomainException('ไม่มีสิทธิ์ตั้งค่าหน่วยบริการนี้');
+    if ($toggle===null && ($input['district_hub']??'')==='1' && empty($facility['main_hospital'])) {
+        anemiaSaveNetwork($db,$admin,$grant,$staff,['network_action'=>'district-hub','hub_district'=>$facility['district'],'district_hospital'=>$code]);
+    }
+    if ($toggle===null && ($input['hub_choice']??'')==='default' && $facility['kind']==='primary' && $facility['hub']!==null) {
+        anemiaSaveNetwork($db,$admin,$grant,$staff,['network_action'=>'link','facility'=>$code,'hub'=>'']);
+        $facility['effective_hub']=anemiaDistrictHospitalCode($db,$facility['district']);
+    }
     $appointment=($input['appointment']??'')==='1';
     $callback=($input['callback']??'')==='1';
     $resume=$input['resume']??'';
@@ -163,15 +177,14 @@ function anemiaSaveBooking(PDO $db,bool $admin,?array $grant,string $staff,array
     if ($appointment || $callback) {
         if ($facility['facility_key']===anemiaUnmatchedFacilityKey($code)) throw new DomainException('กรุณาจับคู่หน่วยบริการกับสารบบหน้าบ้านก่อนเปิดรับ');
         if ($facility['kind']==='primary' && !$facility['effective_hub']) throw new DomainException('กรุณากำหนดโรงพยาบาลแม่ข่ายก่อนเปิดรับ');
-        $owner=$db->prepare('SELECT '.anemiaBookingOwnerSql().' FROM anemia_network_facility f WHERE f.code=?');
-        $owner->execute([$code]);
-        if (!$owner->fetchColumn()) throw new DomainException('กรุณากำหนดเจ้าหน้าที่รับผิดชอบคิวก่อนเปิดรับ');
+
     }
     $db->prepare('INSERT INTO anemia_network_booking VALUES (?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE
         appointment=VALUES(appointment),callback=VALUES(callback),paused_until=VALUES(paused_until),updated_at=VALUES(updated_at)')
         ->execute([$code,(int)$appointment,(int)$callback,$resume?:null]);
     $db->prepare("INSERT INTO anemia_network_audit(actor,action_name,target,old_value,new_value,changed_at) VALUES (?,'booking',?,?,?,NOW())")
         ->execute([$staff,$code,implode(':',[(int)$facility['appointment'],(int)$facility['callback'],$facility['paused_until']]),implode(':',[(int)$appointment,(int)$callback,$resume])]);
+    if (($appointment || $callback) && empty($facility['queue_owner'])) return 'บันทึกการเปิดรับล่วงหน้าแล้ว · รอผู้รับผิดชอบคิว';
     return $toggle===null?'บันทึกสถานะรับคำขอออนไลน์แล้ว':($toggle?'เปิดรับจองออนไลน์แล้ว':'ปิดรับคำขอออนไลน์แล้ว');
 }
 

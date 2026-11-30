@@ -102,24 +102,29 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
       :$facility['name'];
   $flags=anemiaBookingFlags($facility,date('Y-m-d'));
   $channels=array_filter(['ขอนัดตรวจ'=>$flags['appointment'],'ติดต่อกลับ'=>$flags['callback']]);
-  $enabled=(bool)$channels;
+  $enabled=!empty($facility['appointment']) || !empty($facility['callback']);
+  $waitingOwner=$enabled && !$facility['queue_owner'];
+  $bookingLabel=$waitingOwner?'รอผู้รับผิดชอบคิว':($flags['paused']?'พักรับชั่วคราว':($channels?'รับจองออนไลน์ได้':'รับจองออนไลน์ไม่ได้'));
   $unmatched=$facility['facility_key']===anemiaUnmatchedFacilityKey($facility['code']);
   $canEdit=!$ownFacility || $facility['code']===$grant['scope_code'];
  ?><tr>
   <th scope="row"><?= esc($displayName) ?><br><small><?= esc($facility['code']) ?></small></th>
   <td><?= esc($provinceNames[substr($facility['district'],0,2)]??'ไม่พบจังหวัด') ?><br><small><?= esc($districtLabel($facility['district'])) ?></small></td>
-  <td data-booking-hub><?= $facility['kind']==='primary'?esc($facility['hub_name']??'รอกำหนดแม่ข่าย'):'—' ?></td>
-  <td data-booking-channels><?= $unmatched?'รอจับคู่สารบบหน้าบ้าน':($flags['paused']?'พักรับชั่วคราว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง')) ?></td>
+  <td data-booking-hub><?= $facility['kind']==='primary'?esc($facility['hub_name']??'รอกำหนดแม่ข่าย'):($facility['main_hospital']?'แม่ข่ายอำเภอ':'—') ?></td>
+  <td data-booking-channels><?= $unmatched?'รอจับคู่สารบบหน้าบ้าน':($flags['paused']?'พักรับชั่วคราว':($waitingOwner?'ตั้งค่าเปิดรับแล้ว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง'))) ?></td>
   <td class="booking-settings-cell"><?php if ($canEdit && $unmatched): ?>
    <a class="action" href="dashboard.php?<?= esc(http_build_query($bookingFilters+['booking_page'=>$bookingPage,'booking_match'=>$facility['code']])) ?>#booking-match-heading"><?= workspaceIcon('link') ?> จับคู่</a>
-  <?php elseif ($canEdit): ?>
+  <?php endif; ?>
+  <?php if ($canEdit && (!$unmatched || (!$ownFacility && $facility['kind']==='hospital'))): ?>
    <button type="button" class="action booking-settings-trigger" aria-haspopup="dialog"
+    data-kind="<?= esc($facility['kind']) ?>" data-unmatched="<?= $unmatched?'1':'0' ?>"
+    data-hub-role="<?= $ownFacility?'0':'1' ?>" data-district-hub="<?= $facility['main_hospital']?'1':'0' ?>" data-custom-hub="<?= $facility['hub']!==null?'1':'0' ?>"
     data-facility="<?= esc($facility['code']) ?>" data-name="<?= esc($facility['name']) ?>"
     data-appointment="<?= $facility['appointment']?'1':'0' ?>" data-callback="<?= $facility['callback']?'1':'0' ?>"
     data-resume="<?= $flags['paused']?esc($facility['paused_until']):'' ?>" data-requests="<?= number_format((int)$facility['open_requests']) ?>">
     <?= workspaceIcon('edit') ?> ตั้งค่า
    </button>
-  <?php else: ?>ดูสถานะ<?php endif; ?></td>
+  <?php elseif (!$canEdit): ?>ดูสถานะ<?php endif; ?></td>
   <td class="booking-status-cell">
    <?php if ($canEdit && !$unmatched): ?>
     <form method="post" class="booking-toggle-form">
@@ -128,12 +133,12 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
      <input type="hidden" name="facility" value="<?= esc($facility['code']) ?>">
      <button class="booking-toggle" type="submit" name="booking_enabled" value="<?= $enabled?'0':'1' ?>" role="switch" aria-checked="<?= $enabled?'true':'false' ?>" aria-label="รับจองออนไลน์ของ <?= esc($facility['name']) ?>">
       <span class="booking-toggle-track" aria-hidden="true"></span>
-      <span data-booking-label><?= $enabled?'รับจองออนไลน์ได้':'รับจองออนไลน์ไม่ได้' ?></span>
+      <span data-booking-label><?= esc($bookingLabel) ?></span>
      </button>
      <small class="booking-toggle-feedback" role="status"></small>
     </form>
    <?php else: ?>
-    <span><?= $enabled?'รับจองออนไลน์ได้':'รับจองออนไลน์ไม่ได้' ?></span>
+    <span><?= esc($bookingLabel) ?></span>
    <?php endif; ?>
   </td>
  </tr><?php endforeach; ?></tbody>
@@ -148,7 +153,12 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    <button type="button" class="action" data-close-booking aria-label="ปิดหน้าต่าง"><?= workspaceIcon('close') ?></button>
   </div>
   <p data-booking-name></p>
-  <fieldset class="booking-settings-channels">
+  <fieldset class="booking-settings-channels" data-booking-hub-options hidden disabled>
+   <legend>แม่ข่าย</legend>
+   <label data-hospital-hub><input type="checkbox" name="district_hub" value="1"> กำหนดหน่วยนี้เป็นแม่ข่ายอำเภอ</label>
+   <label data-primary-hub><input type="checkbox" name="hub_choice" value="default"> ใช้โรงพยาบาลประจำอำเภอเป็นแม่ข่าย</label>
+  </fieldset>
+  <fieldset class="booking-settings-channels" data-booking-channels-options>
    <legend>ช่องทางรับคำขอ</legend>
    <label><input type="checkbox" name="appointment" value="1"> รับขอนัดตรวจ</label>
    <label><input type="checkbox" name="callback" value="1"> รับคำขอติดต่อกลับ</label>
@@ -219,6 +229,20 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    form.elements.facility.value=button.dataset.facility;
    form.elements.appointment.checked=button.dataset.appointment==='1';
    form.elements.callback.checked=button.dataset.callback==='1';
+   const canSetHub=button.dataset.hubRole==='1';
+   const isHospital=button.dataset.kind==='hospital';
+   const usesDefault=button.dataset.customHub==='0';
+   const hubOptions=form.querySelector('[data-booking-hub-options]');
+   hubOptions.hidden=hubOptions.disabled=!canSetHub;
+   form.querySelector('[data-hospital-hub]').hidden=!isHospital;
+   form.elements.district_hub.checked=button.dataset.districtHub==='1';
+   form.elements.district_hub.disabled=!isHospital||form.elements.district_hub.checked;
+   form.querySelector('[data-primary-hub]').hidden=isHospital;
+   form.elements.hub_choice.checked=usesDefault;
+   form.elements.hub_choice.disabled=isHospital||usesDefault;
+   const unmatched=button.dataset.unmatched==='1';
+   form.querySelector('[data-booking-channels-options]').hidden=form.querySelector('[data-booking-channels-options]').disabled=unmatched;
+   dateField.hidden=dateField.disabled=unmatched;
    resume.value=button.dataset.resume;
    const [savedYear,savedMonth,savedDay]=resume.value.split('-');
    if(savedYear && !Array.from(year.options).some(option=>option.value===savedYear)){
@@ -258,13 +282,13 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    const enabled=data.enabled;
    button.setAttribute('aria-checked',String(enabled));
    button.value=enabled?'0':'1';
-   button.querySelector('[data-booking-label]').textContent=enabled?'รับจองออนไลน์ได้':'รับจองออนไลน์ไม่ได้';
+   button.querySelector('[data-booking-label]').textContent=enabled?(data.ready?'รับจองออนไลน์ได้':'รอผู้รับผิดชอบคิว'):'รับจองออนไลน์ไม่ได้';
    const row=form.closest('tr');
    const settings=row.querySelector('.booking-settings-trigger');
    settings.dataset.appointment=enabled?'1':'0';
    settings.dataset.callback=data.callback?'1':'0';
    settings.dataset.resume='';
-   row.querySelector('[data-booking-channels]').textContent=enabled?(data.callback?'ขอนัดตรวจ · ติดต่อกลับ':'ขอนัดตรวจ'):'ติดต่อหน่วยบริการโดยตรง';
+   row.querySelector('[data-booking-channels]').textContent=enabled?(data.ready?(data.callback?'ขอนัดตรวจ · ติดต่อกลับ':'ขอนัดตรวจ'):'ตั้งค่าเปิดรับแล้ว'):'ติดต่อหน่วยบริการโดยตรง';
    feedback.textContent=data.message;
   }catch(error){
    feedback.textContent=error.message;

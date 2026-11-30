@@ -3062,3 +3062,7 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 @keyframes voice-speaker-glow {
  50% {box-shadow:0 0 1.15rem .15rem color-mix(in srgb,var(--violet) 48%,transparent);}
 }
+
+.voice-audio-pending,.voice-video-pending {display:none;}
+.voice-draft-audio:has([name=remove_audio]:checked) + .voice-audio-pending,
+.voice-knowledge-media:has([name=video_source][value=none]:checked) > .voice-video-pending {display:block;color:var(--muted);}

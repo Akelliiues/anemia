@@ -82,6 +82,7 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
        <span class="voice-media-button voice-remove-audio" aria-hidden="true"><?= workspaceIcon('trash') ?></span>
       </label>
      </div>
+     <small class="voice-audio-pending">เสียงเดิมยังใช้ได้จนกว่าจะบันทึกฉบับร่าง</small>
     <?php endif; ?>
     <?php if (anemiaVoiceSupportsVideo($slot)): ?>
     <fieldset class="voice-knowledge-media">
@@ -125,8 +126,13 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
       </div>
      </fieldset>
      <?php endforeach; ?>
-     <?php if (!empty($draft['video_url'])): ?>
-      <video controls preload="none" playsinline src="<?= esc($uploadedVideo?'dashboard.php?view=voice-coach&slot='.$slot.'&draft_video=1':$draft['video_url']) ?>" aria-label="ตัวอย่างวิดีโอฉบับร่าง"></video>
+     <?php if ($draftVideo!==''):
+      $savedVideoUrl=$uploadedVideo
+       ? (isset($draft['video_url'])?'dashboard.php?view=voice-coach&slot='.$slot.'&draft_video=1':'voice-coach.php?video='.$slot)
+       : $draftVideo;
+     ?>
+      <video controls preload="none" playsinline src="<?= esc($savedVideoUrl) ?>" aria-label="วิดีโอที่บันทึกไว้"></video>
+      <small class="voice-video-pending">วิดีโอเดิมยังใช้ได้จนกว่าจะบันทึกฉบับร่าง</small>
      <?php endif; ?>
     </fieldset>
     <?php endif; ?>
@@ -194,3 +200,13 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
   </section>
  </div>
 </section>
+
+<script>
+ window.addEventListener('pageshow',event=>{
+  if (!event.persisted) return;
+  const form=document.getElementById('voice-draft-form');
+  for (const input of form.querySelectorAll('[name="remove_audio"],[name="video_source"]')) {
+   input.checked=input.defaultChecked;
+  }
+ });
+</script>

@@ -155,3 +155,9 @@
 @media(prefers-reduced-motion:no-preference){.programme-orbits {animation:programme-orbit-turn 15s ease-in-out 3 alternate both;}}
 @keyframes programme-orbit-turn {from {rotate:-15deg;translate:0 -.25rem;} to {rotate:60deg;translate:-.9rem .7rem;}}
 .programme-page .participant-account-main {position:relative;z-index:1;min-height:0;}
+
+.voice-programme-preview {padding:0;container-type:inline-size;}
+@container (max-width: 480px) {
+  .voice-programme-preview .programme-lesson-heading {grid-template-columns:1fr;}
+  .voice-programme-preview .programme-illustration {height:auto;aspect-ratio:16 / 10;}
+}

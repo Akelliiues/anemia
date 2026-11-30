@@ -143,24 +143,29 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
   </section>
   <section>
    <h2><?= workspaceIcon('ready') ?> ฉบับเผยแพร่</h2>
-   <?php if ($group==='programme'): ?>
+   <?php if ($group==='programme'):
+    require_once __DIR__.'/programme-presentation.php';
+    $week=(int)substr($slot,5);
+    $renderPreview=static function(?array $edition,bool $isDraft)use($week,$slot): void {
+        $video=$edition['video_url']??anemiaVoiceDefaultVideo($slot);
+        $dashboardUrl='dashboard.php?view=voice-coach&slot='.$slot;
+        if (anemiaKnowledgeVideoPath($video)!==null) {
+            $video=$isDraft?$dashboardUrl.'&draft_video=1':'voice-coach.php?video='.$slot;
+        }
+        $audio=$isDraft?$dashboardUrl.'&draft_audio=1':null;
+        programmeReviewCard($week,$edition,$video,$edition['video_position']??($week===1?'start':'middle'),$edition['audio_position']??'middle',null,$audio);
+    };
+   ?>
     <?php if ($draft): ?>
      <details class="notice">
       <summary>ดูตัวอย่างฉบับร่างที่บันทึกแล้ว</summary>
-      <h3><?= esc($draft['title']??$programmeCopy['title']) ?></h3>
-      <p class="voice-coach-copy"><?= nl2br(esc($draft['summary']??$programmeCopy['summary'])) ?></p>
-      <p><strong>ลองทำ</strong> · <?= esc($draft['activity']??$programmeCopy['activity']) ?></p>
-      <h3>Voice Coach ประจำสัปดาห์</h3>
-      <p class="voice-coach-copy"><?= esc($draft['display_text']) ?></p>
+      <div class="participant-programme voice-programme-preview"><?php $renderPreview($draft,true); ?></div>
      </details>
     <?php endif; ?>
-    <p class="notice">ตัวอย่างเนื้อหาที่แสดงบนหน้าบ้าน</p>
-    <h3><?= esc($published['title']??$programmeCopy['title']) ?></h3>
-    <p class="voice-coach-copy"><?= nl2br(esc($published['summary']??$programmeCopy['summary'])) ?></p>
-    <p><strong>ลองทำ</strong> · <?= esc($published['activity']??$programmeCopy['activity']) ?></p>
-    <?php if ($published): ?><h3>Voice Coach ประจำสัปดาห์</h3><?php endif; ?>
-   <?php endif; ?>
-   <?php if ($published): ?>
+    <p class="notice">ตัวอย่างหน้าทบทวน · <?= $published?'ฉบับที่เผยแพร่':'เนื้อหาเริ่มต้น' ?></p>
+    <div class="participant-programme voice-programme-preview"><?php $renderPreview($published,false); ?></div>
+    <?php if ($published): ?><p class="notice">เผยแพร่ <?= esc(workspaceThaiShortDate($published['updated_at'])) ?> โดย <?= esc($published['updated_by']) ?></p><?php endif; ?>
+   <?php elseif ($published): ?>
     <p class="voice-coach-copy"><?= esc($published['display_text']) ?></p>
     <?php if ($published['has_audio']): ?><audio controls preload="none" src="voice-coach.php?audio=<?= esc($slot) ?>" aria-label="ฟังเสียงที่เผยแพร่"></audio>
     <?php else: ?><p class="notice">แสดงข้อความอย่างเดียว</p><?php endif; ?>

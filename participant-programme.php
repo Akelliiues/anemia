@@ -17,33 +17,7 @@ $epoch=(int)($_SESSION['epoch']??0);
 $csrf=$_SESSION['csrf']??'';
 if (($_SESSION['until']??0)<time()) $account=null;
 
-function programmeEscape(string $value): string
-{
-    return htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
-}
-
-function programmeIllustration(int $week): void
-{
-    $descriptions=[
-        1=>'นักเรียนเดินขึ้นบันไดข้างภาพประกอบเม็ดเลือดแดง',
-        2=>'โทรศัพท์และแว่นขยายสำหรับตรวจที่มาของข้อความ',
-        3=>'ขนมหนึ่งถุงแบ่งเป็นสองส่วน',
-        4=>'อาหารสองกล่องกับช้อนตวงเพื่อเทียบปริมาณ',
-        5=>'นักเรียนเล่าอาการให้เจ้าหน้าที่ฟัง',
-        6=>'แผนที่บนโทรศัพท์แสดงตำแหน่งหน่วยบริการ',
-        7=>'ปฏิทินและนาฬิกาสำหรับดูวันเวลานัด',
-        8=>'แบบประเมินข้างหลอดเก็บตัวอย่างเลือด',
-        9=>'ข้อความที่เพื่อนส่งมาและขวดอาหารเสริม',
-        10=>'มื้อกลางวันพร้อมผัก โปรตีน และผลไม้',
-        11=>'นักเรียนสองคนนั่งคุยกัน',
-        12=>'สมุดวางแผนและดินสอ',
-    ];
-    ?>
-    <img class="programme-illustration" src="programme-art/week-<?= $week ?>.webp?v=2"
-         srcset="programme-art/week-<?= $week ?>.webp?v=2 416w, programme-art/week-<?= $week ?>-large.webp 716w"
-         sizes="(max-width: 540px) calc(100vw - 4rem), (max-width: 960px) 48vw, 490px" alt="<?= programmeEscape($descriptions[$week]) ?>" width="416" height="312" decoding="async">
-    <?php
-}
+require __DIR__.'/_private/programme-presentation.php';
 
 function programmeFormFields(string $csrf,string $action,string $programmeVersion): void
 {
@@ -217,21 +191,7 @@ if ($ready && $voiceWeek!==null) {
       <?php if ($activeRoom && str_starts_with($programmeVersion,'school-')): ?><small>รับ 1 แต้มเมื่อผ่านแต่ละสัปดาห์ครั้งแรก</small><?php endif; ?>
     </section>
     <?php if ($review!==null): ?>
-      <section class="programme-card" aria-labelledby="programme-next">
-       <div class="programme-lesson-heading">
-        <div>
-         <span class="programme-lesson-label">ทบทวน · สัปดาห์ที่ <?= $review ?></span>
-         <h2 id="programme-next"><?= programmeEscape($weekVoice['title']??$weeks[$review][0]) ?></h2>
-         <a href="<?= programmeEscape($programmeUrl) ?>#programme-next">กลับไปทำต่อ</a>
-        </div>
-        <?php programmeIllustration($review); ?>
-       </div>
-       <?php $mediaPosition='start'; require __DIR__.'/_private/programme-voice-view.php'; ?>
-       <p><?= nl2br(programmeEscape($weekVoice['summary']??($review===1?$intro:$readings[$review][0]))) ?></p>
-       <?php $mediaPosition='middle'; require __DIR__.'/_private/programme-voice-view.php'; ?>
-       <p><strong>ลองทำ</strong> · <?= programmeEscape($weekVoice['activity']??$weeks[$review][1]) ?></p>
-       <?php $mediaPosition='end'; require __DIR__.'/_private/programme-voice-view.php'; ?>
-      </section>
+      <?php programmeReviewCard($review,$weekVoice?:null,$weekVideo,$videoPosition,$audioPosition,$programmeUrl.'#programme-next'); ?>
     <?php elseif ($phase!==null): ?>
       <section class="programme-card" aria-labelledby="programme-next">
         <h2 id="programme-next"><?= $phase==='before'?'แบบประเมินก่อนเริ่ม':'แบบประเมินหลังจบ' ?></h2>

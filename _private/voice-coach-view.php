@@ -54,13 +54,43 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
     <?php if ($group==='knowledge'): ?>
     <fieldset class="voice-knowledge-media">
      <legend>สื่อประกอบบทความ</legend>
-     <label>ลิงก์วิดีโอ MP4<input type="text" name="video_url" maxlength="2048" value="<?= esc($draft['video_url']??$published['video_url']??'') ?>" placeholder="12weeks/week_01.mp4"><small>ใช้ลิงก์ HTTPS หรือพาธไฟล์ในระบบ เว้นว่างเพื่อนำวิดีโอออก</small></label>
-     <?php foreach (['video_position'=>['ตำแหน่งวิดีโอ','middle'],'audio_position'=>['ตำแหน่งเสียง','end']] as $field=>[$label,$default]): ?>
-     <label><?= esc($label) ?><select name="<?= esc($field) ?>">
-      <?php foreach ($mediaPositions as $position=>$caption): ?><option value="<?= esc($position) ?>" <?= ($draft[$field]??$published[$field]??$default)===$position?'selected':'' ?>><?= esc($caption) ?></option><?php endforeach; ?>
-     </select></label>
+     <?php
+      $draftVideo=$draft['video_url']??$published['video_url']??'';
+      $uploadedVideo=anemiaKnowledgeVideoPath($draftVideo)!==null;
+      $videoSource=$uploadedVideo?'upload':($draftVideo!==''?'link':'none');
+     ?>
+     <fieldset class="voice-video-source">
+      <legend>แหล่งวิดีโอ</legend>
+      <?php foreach (['none'=>'ไม่มีวิดีโอ','link'=>'แนบลิงก์','upload'=>'อัปโหลด MP4'] as $source=>$label): ?>
+       <label><input type="radio" name="video_source" value="<?= esc($source) ?>" <?= $videoSource===$source?'checked':'' ?>><?= esc($label) ?></label>
+      <?php endforeach; ?>
+     </fieldset>
+     <label class="voice-video-link">ลิงก์วิดีโอ MP4<input type="text" name="video_url" maxlength="2048" value="<?= esc($uploadedVideo?'':$draftVideo) ?>" placeholder="12weeks/week_01.mp4"><small>ใช้ลิงก์ HTTPS โดยตรงหรือพาธไฟล์ในระบบ</small></label>
+     <label class="voice-video-upload">ไฟล์ MP4<input type="file" name="video_file" accept="video/mp4,.mp4"><small><?= $uploadedVideo?'มีไฟล์อยู่แล้ว เลือกไฟล์ใหม่เพื่อแทนที่':'ขนาดไม่เกิน 50 MB หรือตามข้อจำกัดของโฮสต์' ?></small></label>
+     <?php foreach (['video_position'=>['ตำแหน่งวิดีโอ','middle','play'],'audio_position'=>['ตำแหน่งเสียง','end','sound']] as $field=>[$label,$default,$symbol]): ?>
+     <fieldset class="voice-position-picker <?= $field==='video_position'?'voice-video-position':'' ?>">
+      <legend><?= esc($label) ?></legend>
+      <div class="voice-position-grid">
+      <?php foreach ($mediaPositions as $position=>$caption): ?>
+       <label class="voice-position-choice">
+        <input type="radio" name="<?= esc($field) ?>" value="<?= esc($position) ?>" <?= ($draft[$field]??$published[$field]??$default)===$position?'checked':'' ?>>
+        <span class="voice-position-card">
+         <span class="voice-position-diagram" aria-hidden="true">
+          <?php foreach (['start','middle','end'] as $block): ?>
+           <?php if ($block===$position): ?><span class="voice-position-media"><?= workspaceIcon($symbol) ?></span><?php endif; ?>
+           <?php if ($block!=='end'): ?><span class="voice-position-text"></span><?php endif; ?>
+          <?php endforeach; ?>
+         </span>
+         <span><?= esc($caption) ?></span>
+        </span>
+       </label>
+      <?php endforeach; ?>
+      </div>
+     </fieldset>
      <?php endforeach; ?>
-     <?php if (!empty($draft['video_url'])): ?><video controls preload="none" playsinline src="<?= esc($draft['video_url']) ?>" aria-label="ตัวอย่างวิดีโอฉบับร่าง"></video><?php endif; ?>
+     <?php if (!empty($draft['video_url'])): ?>
+      <video controls preload="none" playsinline src="<?= esc($uploadedVideo?'dashboard.php?view=voice-coach&slot='.$slot.'&draft_video=1':$draft['video_url']) ?>" aria-label="ตัวอย่างวิดีโอฉบับร่าง"></video>
+     <?php endif; ?>
     </fieldset>
     <?php endif; ?>
     <button class="action" name="voice_action" value="save"><?= workspaceIcon('save') ?> บันทึกฉบับร่าง</button>
@@ -80,7 +110,7 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
     <?php else: ?><p class="notice">แสดงข้อความอย่างเดียว</p><?php endif; ?>
     <?php if (!empty($published['video_url'])): ?>
      <p class="notice">ตำแหน่งวิดีโอ <?= esc($mediaPositions[$published['video_position']]??$mediaPositions['middle']) ?></p>
-     <video class="knowledge-article-video" controls preload="none" playsinline src="<?= esc($published['video_url']) ?>" aria-label="วิดีโอที่เผยแพร่"></video>
+     <video class="knowledge-article-video" controls preload="none" playsinline src="<?= esc(anemiaKnowledgeVideoPath($published['video_url'])?'voice-coach.php?video='.$slot:$published['video_url']) ?>" aria-label="วิดีโอที่เผยแพร่"></video>
     <?php endif; ?>
     <p class="notice">เผยแพร่ <?= esc(workspaceThaiShortDate($published['updated_at'])) ?> โดย <?= esc($published['updated_by']) ?></p>
     <details><summary>ดูข้อความตัวอย่างเดิม</summary><p class="voice-coach-copy"><?= esc($example) ?></p></details>

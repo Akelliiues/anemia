@@ -212,6 +212,10 @@ try {
         anemiaEnsureVoiceCoach($db);
         $slot=$_GET['slot']??'home';
         if (!is_string($slot) || !isset(anemiaVoiceSlots()[$slot])) { http_response_code(404); exit; }
+        if (isset($_GET['draft_video']) && in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) {
+            session_write_close();
+            anemiaKnowledgeVideoStream($db,$slot,'draft');
+        }
         if (isset($_GET['draft_audio']) && in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) {
             session_write_close();
             anemiaVoiceStream($db,$slot,'draft');
@@ -224,17 +228,33 @@ try {
             $action=$_POST['voice_action']??'';
             if (!in_array($action,['save','publish'],true)) { http_response_code(400); exit; }
             usageAuditEnsure($db);
+            $input=$_POST;
+            unset($input['uploaded_video']);
+            $uploaded=null;
+            $superseded='';
             $db->beginTransaction();
             try {
+                if (isset(anemiaVoiceArticles()[$slot])) {
+                    $lock=$db->prepare("SELECT edition,video_url FROM anemia_knowledge_media WHERE slot=? ORDER BY edition FOR UPDATE");
+                    $lock->execute([$slot]);
+                    $previous=$lock->fetchAll(PDO::FETCH_KEY_PAIR);
+                    $superseded=$previous[$action==='publish'?'published':'draft']??'';
+                    if ($action==='save' && ($input['video_source']??'')==='upload' && ($_FILES['video_file']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE) {
+                        $input['uploaded_video']=$uploaded=anemiaKnowledgeVideoUpload($_FILES['video_file']);
+                    }
+                }
                 if ($action==='publish') anemiaVoicePublish($db,$slot,$staff);
-                else anemiaVoiceSave($db,$slot,$_POST,$_FILES['audio']??[],$staff);
+                else anemiaVoiceSave($db,$slot,$input,$_FILES['audio']??[],$staff);
                 usageAuditWrite($db,$identity,'data-change','voice-'.$action);
                 $db->commit();
                 $_SESSION['voice_notice']=$action==='publish'?'เผยแพร่แล้ว':'บันทึกฉบับร่างแล้ว';
-            } catch (DomainException $error) {
-                $db->rollBack();
+            } catch (Throwable $error) {
+                if ($db->inTransaction()) $db->rollBack();
+                if ($uploaded!==null) anemiaKnowledgeVideoClean($db,$uploaded);
+                if (!$error instanceof DomainException) throw $error;
                 $_SESSION['voice_notice']=$error->getMessage();
             }
+            anemiaKnowledgeVideoClean($db,$superseded);
             header('Location: dashboard.php?view=voice-coach&slot='.$slot,true,303); exit;
         }
         $voiceNotice=$_SESSION['voice_notice']??'';
@@ -917,7 +937,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v199">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v200">
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
 <?php if ($showOverviewCharts): ?>

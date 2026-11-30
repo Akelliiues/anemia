@@ -10,12 +10,21 @@ try {
     $db=anemiaDatabase($config);
     initializeAnemia($db,$config);
     anemiaEnsureVoiceCoach($db);
+    if (isset($_GET['video'])) {
+        $slot=$_GET['video'];
+        if (!is_string($slot) || !isset(anemiaVoiceArticles()[$slot])) { http_response_code(404); exit; }
+        anemiaKnowledgeVideoStream($db,$slot,'published');
+    }
     if (isset($_GET['audio'])) {
         $slot=$_GET['audio'];
         if (!is_string($slot) || !isset(anemiaVoiceSlots()[$slot])) { http_response_code(404); exit; }
         anemiaVoiceStream($db,$slot,'published');
     }
     $rows=$db->query("SELECT v.slot,v.display_text,v.audio IS NOT NULL AS has_audio,m.video_url,m.video_position,m.audio_position FROM anemia_voice_coach v LEFT JOIN anemia_knowledge_media m ON m.slot=v.slot AND m.edition=v.edition WHERE v.edition='published'")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$row) {
+        if (anemiaKnowledgeVideoPath($row['video_url']??'')) $row['video_url']='voice-coach.php?video='.rawurlencode($row['slot']);
+    }
+    unset($row);
     header('Content-Type: application/json; charset=UTF-8');
     header('Cache-Control: public, max-age=30');
     echo json_encode(['slots'=>(object)array_column($rows,null,'slot')],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);

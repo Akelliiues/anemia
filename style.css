@@ -3011,3 +3011,20 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 [data-knowledge-media] > .knowledge-article-video {margin-block:.7rem;}
 .voice-knowledge-media {display:grid;gap:.5rem;min-width:0;border:1px solid var(--line);border-radius:.75rem;padding:.65rem;}
 .voice-knowledge-media legend {font-weight:700;padding-inline:.3rem;}
+
+.voice-video-source,.voice-position-picker {min-width:0;padding:0;border:0;margin:0;}
+.voice-video-source {display:flex;flex-wrap:wrap;gap:.35rem .8rem;}
+.voice-video-source label {display:inline-flex;align-items:center;gap:.35rem;}
+.voice-knowledge-media:not(:has([name=video_source][value=link]:checked)) .voice-video-link,
+.voice-knowledge-media:not(:has([name=video_source][value=upload]:checked)) .voice-video-upload,
+.voice-knowledge-media:has([name=video_source][value=none]:checked) .voice-video-position {display:none;}
+.voice-position-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;}
+.voice-position-choice {position:relative;min-width:0;cursor:pointer;}
+.voice-position-choice input {position:absolute;inline-size:1px;block-size:1px;opacity:0;}
+.voice-position-card {display:grid;align-content:start;justify-items:center;gap:.35rem;padding:.45rem .2rem;border:1px solid var(--line);border-radius:.6rem;text-align:center;font-size:.75rem;line-height:1.35;height:100%;}
+.voice-position-choice:hover .voice-position-card,.voice-position-choice input:checked + .voice-position-card {border-color:var(--violet);background:color-mix(in srgb,var(--violet) 12%,transparent);}
+.voice-position-choice input:focus-visible + .voice-position-card {outline:2px solid var(--violet);outline-offset:2px;}
+.voice-position-diagram {display:grid;align-content:center;gap:.2rem;width:min(3.5rem,100%);height:3.6rem;padding:.25rem;border:1px solid var(--line);border-radius:.3rem;}
+.voice-position-text {display:block;height:.36rem;background:repeating-linear-gradient(to bottom,var(--muted) 0 1px,transparent 1px 3px);opacity:.45;}
+.voice-position-media {display:grid;place-items:center;height:1.15rem;border-radius:.25rem;color:var(--violet);background:color-mix(in srgb,var(--violet) 19%,transparent);}
+.voice-position-media svg {width:.85rem;height:.85rem;}

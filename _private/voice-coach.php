@@ -2,6 +2,8 @@
 declare(strict_types=1);
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
 
+require_once __DIR__."/knowledge-video.php";
+
 function anemiaVoiceArticles(): array
 {
     static $articles;
@@ -75,14 +77,27 @@ function anemiaVoiceSave(PDO $db,string $slot,array $input,array $file,string $a
         $query->execute();
     }
     if (isset(anemiaVoiceArticles()[$slot]) && array_key_exists('video_url',$input)) {
+        $mode=$input['video_source']??'link';
+        if (!in_array($mode,['link','upload','none'],true)) throw new DomainException('กรุณาเลือกแหล่งวิดีโอ');
         $video=is_string($input['video_url'])?trim($input['video_url']):null;
+        if ($mode==='none') $video='';
+        if ($mode==='upload') {
+            if (isset($input['uploaded_video'])) {
+                $video=$input['uploaded_video'];
+            } else {
+                $previous=$db->prepare("SELECT video_url FROM anemia_knowledge_media WHERE slot=? AND edition='draft' FOR UPDATE");
+                $previous->execute([$slot]);
+                $video=(string)$previous->fetchColumn();
+                if (!anemiaKnowledgeVideoPath($video)) throw new DomainException('กรุณาเลือกไฟล์ MP4');
+            }
+        }
         $parts=$video!==null?parse_url($video):false;
         $local=is_string($video) && preg_match('~^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_.-]+)*/[a-zA-Z0-9_.-]+\.mp4$~iD',$video)
             && !array_intersect(explode('/',$video),['.','..']);
         $remote=is_array($parts) && ($parts['scheme']??'')==='https' && !empty($parts['host'])
             && !isset($parts['user']) && !isset($parts['pass'])
             && preg_match('/\.mp4$/iD',$parts['path']??'') && filter_var($video,FILTER_VALIDATE_URL);
-        if ($video===null || strlen($video)>2048 || ($video!=='' && !$local && !$remote)) {
+        if ($video===null || strlen($video)>2048 || ($video!=='' && !$local && !$remote && !($mode==='upload' && anemiaKnowledgeVideoPath($video)))) {
             throw new DomainException('ใส่ลิงก์ HTTPS ที่ชี้ไปยังไฟล์ MP4 หรือพาธในระบบ เช่น 12weeks/week_01.mp4');
         }
         $videoPosition=$input['video_position']??'middle';

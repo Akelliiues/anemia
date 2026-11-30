@@ -189,7 +189,7 @@ function anemiaSaveBooking(PDO $db,bool $admin,?array $grant,string $staff,array
     $resume=$input['resume']??'';
     if ($toggle!==null) {
         $appointment=$toggle;
-        $callback=$toggle && !empty($facility['callback']);
+        $callback=$toggle;
         $resume='';
     }
     $date=is_string($resume) && $resume!==''?DateTimeImmutable::createFromFormat('!Y-m-d',$resume):false;

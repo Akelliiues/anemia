@@ -61,11 +61,45 @@
 .programme-card audio {display:block;width:100%;max-width:30rem;}
 .programme-card #programme-next {scroll-margin-top:1rem;}
 .programme-lesson {background:linear-gradient(145deg,var(--soft-active,#eee8fc),var(--soft-surface,#fff) 20rem);}
-.programme-lesson-heading {display:grid;grid-template-columns:minmax(0,1fr) minmax(9rem,30%);align-items:center;gap:1rem;margin-bottom:1rem;}
-.programme-illustration {display:block;width:min(100%,16rem);height:auto;aspect-ratio:4 / 3;justify-self:end;border-radius:.8rem;}
-@media(max-width:480px) {
-  .programme-lesson-heading {grid-template-columns:1fr;gap:.65rem;}
-  .programme-illustration {width:min(100%,14rem);justify-self:start;}
+.programme-lesson-heading {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+  align-items:stretch;
+  overflow:hidden;
+  margin-bottom:1rem;
+  border-radius:.95rem;
+  background:linear-gradient(135deg,#26183f,#50317d);
+  color:#fff;
+}
+.programme-lesson-heading > div {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  padding:clamp(1.1rem,4vw,2.5rem);
+}
+.participant-programme .programme-lesson-heading h2 {
+  margin:0;
+  color:inherit;
+  font-size:clamp(1.4rem,3.3vw,2.5rem);
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+.programme-lesson-heading a {color:#f0e3ff;margin-top:.75rem;}
+.programme-lesson-heading .programme-lesson-label {background:#ffffff24;margin-bottom:.75rem;}
+.programme-illustration {
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:0;
+  max-height:20rem;
+  aspect-ratio:4 / 3;
+  object-fit:cover;
+  object-position:center;
+}
+@media(max-width:540px) {
+  .programme-lesson-heading {grid-template-columns:minmax(0,1fr);}
+  .programme-illustration {height:auto;aspect-ratio:16 / 10;}
 }
 .programme-lesson-label {display:inline-block;padding:.2rem .6rem;margin-bottom:.5rem;border-radius:1rem;background:var(--soft-accent,#5636a5);color:#fff;font-size:.82rem;font-weight:700;}
 .programme-video {display:block;width:100%;aspect-ratio:16/9;max-height:26rem;background:#281c3b;border-radius:.9rem;}

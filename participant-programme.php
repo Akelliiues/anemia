@@ -159,7 +159,7 @@ if ($ready && $voiceWeek!==null) {
 <script src="theme.js?v=5"></script>
 <link rel="stylesheet" href="style.css?v=portal-ui-v136">
 <script defer src="installed-update.js"></script><script defer src="public-navigation.js?v=3"></script>
-<link rel="stylesheet" href="participant-programme.css?v=9">
+<link rel="stylesheet" href="participant-programme.css?v=10">
 <script defer src="participant-programme.js?v=4"></script>
 </head>
 <body class="participant-profile-page programme-page">

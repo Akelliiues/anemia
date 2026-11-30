@@ -71,7 +71,7 @@
  </section>
 <?php endif; ?>
 <?php if ($facilities): ?>
-<div class="tablewrap"><table class="admin-table booking-table">
+<div class="booking-table-frame"><table class="admin-table booking-table">
  <thead><tr><th scope="col">หน่วยบริการ</th><th scope="col">จังหวัด / อำเภอ</th><th scope="col">แม่ข่าย</th><th scope="col">ช่องทาง</th><th scope="col">ตั้งค่าเพิ่มเติม</th><th scope="col">รับจองออนไลน์</th></tr></thead>
  <tbody><?php foreach ($facilities as $facility):
   $flags=anemiaBookingFlags($facility,date('Y-m-d'));
@@ -82,24 +82,19 @@
  ?><tr>
   <th scope="row"><?= esc($facility['name']) ?><br><small><?= $facility['kind']==='primary'?'รพ.สต.':'โรงพยาบาล' ?> · <?= esc($facility['code']) ?></small></th>
   <td><?= esc($provinceNames[substr($facility['district'],0,2)]??'ไม่พบจังหวัด') ?><br><small><?= esc($districtLabel($facility['district'])) ?></small></td>
-  <td><?= $facility['kind']==='primary'?esc($facility['hub_name']??'รอกำหนดแม่ข่าย'):'—' ?></td>
+  <td data-booking-hub><?= $facility['kind']==='primary'?esc($facility['hub_name']??'รอกำหนดแม่ข่าย'):'—' ?></td>
   <td data-booking-channels><?= $unmatched?'รอจับคู่สารบบหน้าบ้าน':($flags['paused']?'พักรับชั่วคราว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง')) ?></td>
-  <td><?php if ($canEdit && $unmatched): ?>
+  <td class="booking-settings-cell"><?php if ($canEdit && $unmatched): ?>
    <a class="action" href="dashboard.php?<?= esc(http_build_query($bookingFilters+['booking_page'=>$bookingPage,'booking_match'=>$facility['code']])) ?>#booking-match-heading"><?= workspaceIcon('link') ?> จับคู่</a>
   <?php elseif ($canEdit): ?>
-   <details><summary class="action"><?= workspaceIcon('edit') ?> ตั้งค่า</summary>
-    <form method="post" class="network-form">
-     <input type="hidden" name="csrf" value="<?= esc($token) ?>"><input type="hidden" name="network_action" value="booking">
-     <input type="hidden" name="facility" value="<?= esc($facility['code']) ?>">
-     <label><span><input type="checkbox" name="appointment" value="1" <?= $facility['appointment']?'checked':'' ?>> รับขอนัดตรวจ</span></label>
-     <label><span><input type="checkbox" name="callback" value="1" <?= $facility['callback']?'checked':'' ?>> รับคำขอติดต่อกลับ</span></label>
-     <label>พักรับถึงวันที่เปิดอีกครั้ง<input type="date" name="resume" min="<?= date('Y-m-d',strtotime('+1 day')) ?>" value="<?= $flags['paused']?esc($facility['paused_until']):'' ?>"></label>
-     <small>คำขอเดิมที่ยังเปิด <?= number_format((int)$facility['open_requests']) ?> รายการ</small>
-     <button class="action primary"><?= workspaceIcon('save') ?> บันทึก</button>
-    </form>
-   </details>
+   <button type="button" class="action booking-settings-trigger" aria-haspopup="dialog"
+    data-facility="<?= esc($facility['code']) ?>" data-name="<?= esc($facility['name']) ?>"
+    data-appointment="<?= $facility['appointment']?'1':'0' ?>" data-callback="<?= $facility['callback']?'1':'0' ?>"
+    data-resume="<?= $flags['paused']?esc($facility['paused_until']):'' ?>" data-requests="<?= number_format((int)$facility['open_requests']) ?>">
+    <?= workspaceIcon('edit') ?> ตั้งค่า
+   </button>
   <?php else: ?>ดูสถานะ<?php endif; ?></td>
-  <td>
+  <td class="booking-status-cell">
    <?php if ($canEdit && !$unmatched): ?>
     <form method="post" class="booking-toggle-form">
      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
@@ -117,6 +112,31 @@
   </td>
  </tr><?php endforeach; ?></tbody>
 </table></div>
+<dialog class="booking-settings-dialog" id="booking-settings-dialog" aria-labelledby="booking-settings-title">
+ <form method="post" class="booking-settings-form">
+  <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+  <input type="hidden" name="network_action" value="booking">
+  <input type="hidden" name="facility">
+  <div class="booking-settings-heading">
+   <h3 id="booking-settings-title"><?= workspaceIcon('calendar') ?> ตั้งค่ารับจองออนไลน์</h3>
+   <button type="button" class="action" data-close-booking aria-label="ปิดหน้าต่าง"><?= workspaceIcon('close') ?></button>
+  </div>
+  <p data-booking-name></p>
+  <fieldset class="booking-settings-channels">
+   <legend>ช่องทางรับคำขอ</legend>
+   <label><input type="checkbox" name="appointment" value="1"> รับขอนัดตรวจ</label>
+   <label><input type="checkbox" name="callback" value="1"> รับคำขอติดต่อกลับ</label>
+  </fieldset>
+  <label class="booking-settings-date">วันที่เปิดรับอีกครั้ง (ถ้าพักรับ)
+   <input type="date" name="resume" min="<?= date('Y-m-d',strtotime('+1 day')) ?>">
+  </label>
+  <div class="booking-settings-footer">
+   <small>คำขอเดิมที่ยังเปิด <span data-booking-requests></span> รายการ</small>
+   <button class="action primary" type="submit"><?= workspaceIcon('save') ?> บันทึก</button>
+  </div>
+ </form>
+</dialog>
+
 <?php if ($bookingPage>1 || $bookingHasNext):
  $filters=$bookingFilters;
 ?>
@@ -131,6 +151,22 @@
  <?php if ($bookingPage>1): ?><a class="action" href="dashboard.php?<?= esc(http_build_query(array_diff_key($_GET,['booking_page'=>true]))) ?>">กลับหน้าแรก</a><?php endif; ?>
 <?php endif; ?>
 <script>
+ const bookingSettingsDialog=document.querySelector('#booking-settings-dialog');
+ if(bookingSettingsDialog){
+  document.querySelector('.booking-table').addEventListener('click',event=>{
+   const button=event.target.closest('.booking-settings-trigger');
+   if(!button)return;
+   const form=bookingSettingsDialog.querySelector('form');
+   form.elements.facility.value=button.dataset.facility;
+   form.elements.appointment.checked=button.dataset.appointment==='1';
+   form.elements.callback.checked=button.dataset.callback==='1';
+   form.elements.resume.value=button.dataset.resume;
+   form.querySelector('[data-booking-name]').textContent=button.dataset.name;
+   form.querySelector('[data-booking-requests]').textContent=button.dataset.requests;
+   bookingSettingsDialog.showModal();
+  });
+  bookingSettingsDialog.querySelector('[data-close-booking]').addEventListener('click',()=>bookingSettingsDialog.close());
+ }
  document.addEventListener('submit',async event=>{
   const form=event.target;
   if(!form.matches('.booking-toggle-form'))return;
@@ -152,10 +188,10 @@
    button.value=enabled?'0':'1';
    button.querySelector('[data-booking-label]').textContent=enabled?'รับจองออนไลน์ได้':'รับจองออนไลน์ไม่ได้';
    const row=form.closest('tr');
-   const settings=row.querySelector('.network-form');
-   settings.elements.appointment.checked=enabled;
-   settings.elements.callback.checked=data.callback;
-   settings.elements.resume.value='';
+   const settings=row.querySelector('.booking-settings-trigger');
+   settings.dataset.appointment=enabled?'1':'0';
+   settings.dataset.callback=data.callback?'1':'0';
+   settings.dataset.resume='';
    row.querySelector('[data-booking-channels]').textContent=enabled?(data.callback?'ขอนัดตรวจ · ติดต่อกลับ':'ขอนัดตรวจ'):'ติดต่อหน่วยบริการโดยตรง';
    feedback.textContent=data.message;
   }catch(error){

@@ -28,7 +28,7 @@ function anemiaVoiceExamples(): array
 
 function anemiaEnsureVoiceCoach(PDO $db): void
 {
-    if ($db->query('SELECT version FROM anemia_schema WHERE version=32')->fetchColumn()) return;
+    if ($db->query('SELECT version FROM anemia_schema WHERE version=35')->fetchColumn()) return;
     $db->exec("CREATE TABLE IF NOT EXISTS anemia_voice_coach (
         slot VARCHAR(12) CHARACTER SET ascii NOT NULL,
         edition ENUM('draft','published') NOT NULL,
@@ -37,6 +37,15 @@ function anemiaEnsureVoiceCoach(PDO $db): void
         PRIMARY KEY(slot,edition)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $db->exec('INSERT IGNORE INTO anemia_schema(version) VALUES (32)');
+    $db->exec("CREATE TABLE IF NOT EXISTS anemia_knowledge_media (
+        slot VARCHAR(12) CHARACTER SET ascii NOT NULL,
+        edition ENUM('draft','published') NOT NULL,
+        video_url VARCHAR(2048) NOT NULL DEFAULT '',
+        video_position VARCHAR(8) NOT NULL DEFAULT 'middle',
+        audio_position VARCHAR(8) NOT NULL DEFAULT 'end',
+        PRIMARY KEY(slot,edition)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec('INSERT IGNORE INTO anemia_schema(version) VALUES (35)');
 }
 
 function anemiaVoiceSave(PDO $db,string $slot,array $input,array $file,string $actor): void
@@ -65,6 +74,26 @@ function anemiaVoiceSave(PDO $db,string $slot,array $input,array $file,string $a
         $query->bindValue(2,$slot);
         $query->execute();
     }
+    if (isset(anemiaVoiceArticles()[$slot]) && array_key_exists('video_url',$input)) {
+        $video=is_string($input['video_url'])?trim($input['video_url']):null;
+        $parts=$video!==null?parse_url($video):false;
+        $local=is_string($video) && preg_match('~^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_.-]+)*/[a-zA-Z0-9_.-]+\.mp4$~iD',$video)
+            && !array_intersect(explode('/',$video),['.','..']);
+        $remote=is_array($parts) && ($parts['scheme']??'')==='https' && !empty($parts['host'])
+            && !isset($parts['user']) && !isset($parts['pass'])
+            && preg_match('/\.mp4$/iD',$parts['path']??'') && filter_var($video,FILTER_VALIDATE_URL);
+        if ($video===null || strlen($video)>2048 || ($video!=='' && !$local && !$remote)) {
+            throw new DomainException('ใส่ลิงก์ HTTPS ที่ชี้ไปยังไฟล์ MP4 หรือพาธในระบบ เช่น 12weeks/week_01.mp4');
+        }
+        $videoPosition=$input['video_position']??'middle';
+        $audioPosition=$input['audio_position']??'end';
+        foreach ([$videoPosition,$audioPosition] as $position) {
+            if (!in_array($position,['start','middle','end'],true)) throw new DomainException('กรุณาเลือกตำแหน่งสื่อ');
+        }
+        $db->prepare("INSERT INTO anemia_knowledge_media(slot,edition,video_url,video_position,audio_position) VALUES (?,'draft',?,?,?)
+            ON DUPLICATE KEY UPDATE video_url=VALUES(video_url),video_position=VALUES(video_position),audio_position=VALUES(audio_position)")
+            ->execute([$slot,$video,$videoPosition,$audioPosition]);
+    }
 }
 
 function anemiaVoicePublish(PDO $db,string $slot,string $actor): void
@@ -77,6 +106,10 @@ function anemiaVoicePublish(PDO $db,string $slot,string $actor): void
         SELECT slot,'published',display_text,audio,?,NOW() FROM anemia_voice_coach WHERE slot=? AND edition='draft'
         ON DUPLICATE KEY UPDATE display_text=VALUES(display_text),audio=VALUES(audio),updated_by=VALUES(updated_by),updated_at=VALUES(updated_at)")
         ->execute([$actor,$slot]);
+    $db->prepare("INSERT INTO anemia_knowledge_media(slot,edition,video_url,video_position,audio_position)
+        SELECT slot,'published',video_url,video_position,audio_position FROM anemia_knowledge_media WHERE slot=? AND edition='draft'
+        ON DUPLICATE KEY UPDATE video_url=VALUES(video_url),video_position=VALUES(video_position),audio_position=VALUES(audio_position)")
+        ->execute([$slot]);
 }
 
 function anemiaVoiceStream(PDO $db,string $slot,string $edition): never

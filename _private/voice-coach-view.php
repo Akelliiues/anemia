@@ -1,6 +1,6 @@
 <?php
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
-$query=$db->prepare('SELECT edition,display_text,audio IS NOT NULL AS has_audio,updated_by,updated_at FROM anemia_voice_coach WHERE slot=?');
+$query=$db->prepare('SELECT v.edition,v.display_text,v.audio IS NOT NULL AS has_audio,v.updated_by,v.updated_at,m.video_url,m.video_position,m.audio_position FROM anemia_voice_coach v LEFT JOIN anemia_knowledge_media m ON m.slot=v.slot AND m.edition=v.edition WHERE v.slot=?');
 $query->execute([$slot]);
 $editions=array_column($query->fetchAll(PDO::FETCH_ASSOC),null,'edition');
 $draft=$editions['draft']??null;
@@ -9,6 +9,7 @@ $example=anemiaVoiceExamples()[$slot];
 $articles=anemiaVoiceArticles();
 $slots=anemiaVoiceSlots();
 $group=$slot==='home'?'home':(isset($articles[$slot])?'knowledge':'results');
+$mediaPositions=['start'=>'ก่อนเนื้อหา','middle'=>'ระหว่างเนื้อหากับข้อแนะนำ','end'=>'ท้ายบทความ'];
 $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'มีบางเรื่องให้ดูเพิ่ม','high'=>'แนะนำให้ตรวจเพิ่ม','unknown'=>'ข้อมูลยังไม่พอสรุป'];
 ?>
 <section class="card voice-coach-admin">
@@ -50,6 +51,18 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
      <audio controls preload="none" src="dashboard.php?view=voice-coach&amp;slot=<?= esc($slot) ?>&amp;draft_audio=1" aria-label="ฟังไฟล์ฉบับร่าง"></audio>
      <label><span><input type="checkbox" name="remove_audio" value="1"> นำเสียงออกจากฉบับร่าง</span></label>
     <?php endif; ?>
+    <?php if ($group==='knowledge'): ?>
+    <fieldset class="voice-knowledge-media">
+     <legend>สื่อประกอบบทความ</legend>
+     <label>ลิงก์วิดีโอ MP4<input type="text" name="video_url" maxlength="2048" value="<?= esc($draft['video_url']??$published['video_url']??'') ?>" placeholder="12weeks/week_01.mp4"><small>ใช้ลิงก์ HTTPS หรือพาธไฟล์ในระบบ เว้นว่างเพื่อนำวิดีโอออก</small></label>
+     <?php foreach (['video_position'=>['ตำแหน่งวิดีโอ','middle'],'audio_position'=>['ตำแหน่งเสียง','end']] as $field=>[$label,$default]): ?>
+     <label><?= esc($label) ?><select name="<?= esc($field) ?>">
+      <?php foreach ($mediaPositions as $position=>$caption): ?><option value="<?= esc($position) ?>" <?= ($draft[$field]??$published[$field]??$default)===$position?'selected':'' ?>><?= esc($caption) ?></option><?php endforeach; ?>
+     </select></label>
+     <?php endforeach; ?>
+     <?php if (!empty($draft['video_url'])): ?><video controls preload="none" playsinline src="<?= esc($draft['video_url']) ?>" aria-label="ตัวอย่างวิดีโอฉบับร่าง"></video><?php endif; ?>
+    </fieldset>
+    <?php endif; ?>
     <button class="action" name="voice_action" value="save"><?= workspaceIcon('save') ?> บันทึกฉบับร่าง</button>
    </form>
    <?php if ($draft): ?>
@@ -65,6 +78,10 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
     <p class="voice-coach-copy"><?= esc($published['display_text']) ?></p>
     <?php if ($published['has_audio']): ?><audio controls preload="none" src="voice-coach.php?audio=<?= esc($slot) ?>" aria-label="ฟังเสียงที่เผยแพร่"></audio>
     <?php else: ?><p class="notice">แสดงข้อความอย่างเดียว</p><?php endif; ?>
+    <?php if (!empty($published['video_url'])): ?>
+     <p class="notice">ตำแหน่งวิดีโอ <?= esc($mediaPositions[$published['video_position']]??$mediaPositions['middle']) ?></p>
+     <video class="knowledge-article-video" controls preload="none" playsinline src="<?= esc($published['video_url']) ?>" aria-label="วิดีโอที่เผยแพร่"></video>
+    <?php endif; ?>
     <p class="notice">เผยแพร่ <?= esc(workspaceThaiShortDate($published['updated_at'])) ?> โดย <?= esc($published['updated_by']) ?></p>
     <details><summary>ดูข้อความตัวอย่างเดิม</summary><p class="voice-coach-copy"><?= esc($example) ?></p></details>
    <?php else: ?>

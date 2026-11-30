@@ -155,6 +155,28 @@ function loadVoiceCoach(){
     copy.hidden=!showCopy;
     card.hidden=!hasAudio&&!showCopy;
    }
+   if(card.hasAttribute('data-voice-article')){
+    const article=card.closest('[data-knowledge-article]');
+    const positions=['start','middle','end'];
+    const mediaAt=(position,fallback)=>article?.querySelector('[data-knowledge-media="'+(positions.includes(position)?position:fallback)+'"]');
+    mediaAt(entry?.audio_position,'end')?.append(card);
+    if(entry?.video_url){
+     const slot=mediaAt(entry.video_position,'middle');
+     if(slot&&!slot.querySelector('video')){
+      const video=document.createElement('video');
+      video.className='knowledge-article-video';
+      video.controls=true;
+      video.playsInline=true;
+      video.preload='none';
+      video.setAttribute('aria-label','วิดีโอประกอบบทความ');
+      const url=new URL(entry.video_url,location.href);
+      if(url.origin===location.origin||url.protocol==='https:'){
+       video.src=url.href;
+       slot.prepend(video);
+      }
+     }
+    }
+   }
    if(entry?.display_text)copy.textContent=entry.display_text;
    const audio=card.querySelector('audio');
    if(!hasAudio || audio.hasAttribute('src'))continue;
@@ -396,7 +418,7 @@ function openArticle(id){
  const next=playlist[playlist.findIndex(entry=>entry[0]===id)+1];
  const nextControl=next?`<button type="button" class="back floating-back floating-next" data-article="${next[0]}" aria-label="บทถัดไป ${next[3]}" title="บทถัดไป">${icon('next')}</button>`:'';
  set(panel(`${backRow()}${nextControl}<article><header class="knowledge-hero knowledge-article-hero"><div>${box(symbol)}<span class="eyebrow">${category}</span><h1 class="title">${title}</h1><p>${summary}</p></div>${knowledgeArt(id)}</header>
- <div class="knowledge-body"><p>${body[0]}</p><section class="knowledge-action-note"><h2>${id==='urgent'?'ถ้าตั้งครรภ์หรืออาจตั้งครรภ์':'ลองทำดู'}</h2><p>${body[1]}</p></section></div>${audioUI(id,false,true)}
+ <div class="knowledge-body" data-knowledge-article><div data-knowledge-media="start"></div><p>${body[0]}</p><div data-knowledge-media="middle"></div><section class="knowledge-action-note"><h2>${id==='urgent'?'ถ้าตั้งครรภ์หรืออาจตั้งครรภ์':'ลองทำดู'}</h2><p>${body[1]}</p></section><div data-knowledge-media="end">${audioUI(id,false,true)}</div></div>
  <section class="knowledge-sources"><h2>แหล่งข้อมูล</h2><ul>${sources.map(key=>{const [label,url]=knowledgeSources[key];return `<li><a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a></li>`;}).join('')}</ul></section>
  <div class="actions">${button('กลับคลังความรู้','learn','book')}${button(originalAnswers.length?'กลับไปดูผลของฉัน':'เริ่มประเมินตนเอง',originalAnswers.length?'result':'start','check',true)}</div></article>`));
 }

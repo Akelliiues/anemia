@@ -3006,3 +3006,8 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .workspace-avatar-picker button[aria-pressed=true] {border-color:var(--violet);background:color-mix(in srgb,var(--violet) 15%,transparent);}
 .workspace-avatar-controls > .action {padding:.25rem .5rem;font-size:.8rem;}
 .workspace-avatar-controls > [hidden] {display:none!important;}
+
+.knowledge-article-video,.voice-knowledge-media video {display:block;width:100%;max-width:100%;aspect-ratio:16/9;border-radius:.85rem;background:#16101d;object-fit:contain;}
+[data-knowledge-media] > .knowledge-article-video {margin-block:.7rem;}
+.voice-knowledge-media {display:grid;gap:.5rem;min-width:0;border:1px solid var(--line);border-radius:.75rem;padding:.65rem;}
+.voice-knowledge-media legend {font-weight:700;padding-inline:.3rem;}

@@ -15,7 +15,7 @@ try {
         if (!is_string($slot) || !isset(anemiaVoiceSlots()[$slot])) { http_response_code(404); exit; }
         anemiaVoiceStream($db,$slot,'published');
     }
-    $rows=$db->query("SELECT slot,display_text,audio IS NOT NULL AS has_audio FROM anemia_voice_coach WHERE edition='published'")->fetchAll(PDO::FETCH_ASSOC);
+    $rows=$db->query("SELECT v.slot,v.display_text,v.audio IS NOT NULL AS has_audio,m.video_url,m.video_position,m.audio_position FROM anemia_voice_coach v LEFT JOIN anemia_knowledge_media m ON m.slot=v.slot AND m.edition=v.edition WHERE v.edition='published'")->fetchAll(PDO::FETCH_ASSOC);
     header('Content-Type: application/json; charset=UTF-8');
     header('Cache-Control: public, max-age=30');
     echo json_encode(['slots'=>(object)array_column($rows,null,'slot')],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);

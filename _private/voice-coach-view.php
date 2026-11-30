@@ -73,17 +73,15 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
      <?php endforeach; ?>
     <?php endif; ?>
     <label><?= $group==='programme'?'ข้อความประกอบ Voice Coach':'ข้อความที่แสดง' ?><textarea name="display_text" rows="5" maxlength="1500" required><?= esc($draft['display_text']??$published['display_text']??$example) ?></textarea></label>
-    <label>ไฟล์เสียง MP3 (ไม่เกิน 2 MB)<input type="file" name="audio" accept="audio/mpeg,.mp3"></label>
+    <label><span class="voice-field-title"><?= workspaceIcon('sound') ?> ไฟล์เสียง MP3 (ไม่เกิน 2 MB)</span><input type="file" name="audio" accept="audio/mpeg,.mp3"></label>
     <?php if (!empty($draft['has_audio'])): ?>
-     <audio controls preload="none" src="dashboard.php?view=voice-coach&amp;slot=<?= esc($slot) ?>&amp;draft_audio=1" aria-label="ฟังไฟล์ฉบับร่าง"></audio>
-     <label class="voice-media-choice">
-      <input type="checkbox" name="remove_audio" value="1">
-      <span class="voice-media-button voice-remove-audio">
-       <?= workspaceIcon('sound') ?>
-       <span>นำเสียงออกจากฉบับร่าง</span>
-       <span class="voice-media-check" aria-hidden="true"><?= workspaceIcon('check') ?></span>
-      </span>
-     </label>
+     <div class="voice-draft-audio">
+      <audio controls preload="none" src="dashboard.php?view=voice-coach&amp;slot=<?= esc($slot) ?>&amp;draft_audio=1" aria-label="ฟังไฟล์ฉบับร่าง"></audio>
+      <label class="voice-media-choice" title="นำเสียงออกจากฉบับร่างเมื่อบันทึก">
+       <input type="checkbox" name="remove_audio" value="1" aria-label="นำเสียงออกจากฉบับร่างเมื่อบันทึก">
+       <span class="voice-media-button voice-remove-audio" aria-hidden="true"><?= workspaceIcon('trash') ?></span>
+      </label>
+     </div>
     <?php endif; ?>
     <?php if (anemiaVoiceSupportsVideo($slot)): ?>
     <fieldset class="voice-knowledge-media">
@@ -94,7 +92,7 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
       $videoSource=$uploadedVideo?'upload':($draftVideo!==''?'link':'none');
      ?>
      <fieldset class="voice-video-source">
-      <legend>แหล่งวิดีโอ</legend>
+      <legend><span class="voice-field-title"><?= workspaceIcon('video') ?> แหล่งวิดีโอ</span></legend>
       <div class="voice-video-options">
        <?php foreach (['none'=>['ไม่มีวิดีโอ','close'],'link'=>['แนบลิงก์','link'],'upload'=>['อัปโหลด MP4','upload']] as $source=>[$label,$icon]): ?>
         <label class="voice-media-choice">
@@ -104,11 +102,11 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
        <?php endforeach; ?>
       </div>
      </fieldset>
-     <label class="voice-video-link">ลิงก์วิดีโอ MP4<input type="text" name="video_url" maxlength="2048" value="<?= esc($uploadedVideo?'':$draftVideo) ?>" placeholder="12weeks/week_01.mp4"><small>ใช้ลิงก์ HTTPS โดยตรงหรือพาธไฟล์ในระบบ</small></label>
-     <label class="voice-video-upload">ไฟล์ MP4<input type="file" name="video_file" accept="video/mp4,.mp4"><small><?= $uploadedVideo?'มีไฟล์อยู่แล้ว เลือกไฟล์ใหม่เพื่อแทนที่':'ขนาดไม่เกิน 50 MB หรือตามข้อจำกัดของโฮสต์' ?></small></label>
-     <?php foreach (['video_position'=>['ตำแหน่งวิดีโอ',($slot==='week-1'?'start':'middle'),'play'],'audio_position'=>['ตำแหน่งเสียง',($group==='programme'?'middle':'end'),'sound']] as $field=>[$label,$default,$symbol]): ?>
+     <label class="voice-video-link"><span class="voice-field-title"><?= workspaceIcon('video') ?> ลิงก์วิดีโอ MP4</span><input type="text" name="video_url" maxlength="2048" value="<?= esc($uploadedVideo?'':$draftVideo) ?>" placeholder="12weeks/week_01.mp4"><small>ใช้ลิงก์ HTTPS โดยตรงหรือพาธไฟล์ในระบบ</small></label>
+     <label class="voice-video-upload"><span class="voice-field-title"><?= workspaceIcon('video') ?> ไฟล์วิดีโอ MP4</span><input type="file" name="video_file" accept="video/mp4,.mp4"><small>ขนาดไม่เกิน 50 MB หรือตามข้อจำกัดของโฮสต์</small></label>
+     <?php foreach (['video_position'=>['ตำแหน่งวิดีโอ',($slot==='week-1'?'start':'middle'),'video'],'audio_position'=>['ตำแหน่งเสียง',($group==='programme'?'middle':'end'),'sound']] as $field=>[$label,$default,$symbol]): ?>
      <fieldset class="voice-position-picker <?= $field==='video_position'?'voice-video-position':'' ?>">
-      <legend><?= esc($label) ?></legend>
+      <legend><span class="voice-field-title"><?= workspaceIcon($symbol) ?> <?= esc($label) ?></span></legend>
       <div class="voice-position-grid">
       <?php foreach ($mediaPositions as $position=>$caption): ?>
        <label class="voice-position-choice">

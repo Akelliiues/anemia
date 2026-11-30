@@ -51,6 +51,8 @@ function workspaceIcon(string $name): string
         'login' => '<path d="M14 4h5v16h-5M4 12h10m-4-4 4 4-4 4"/>',
         'history' => '<path d="M3 10a9 9 0 1 1 2 8m-2-8V5m0 5h5m4-3v5l3 2"/>',
         'bell' => '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
+        'trash' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>',
+        'video' => '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
         'sound' => '<path d="M3 9v6h4l5 4V5L7 9H3m13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>',
         'play' => '<path d="m9 5 11 7-11 7z"/>',
         'logout' => '<path d="M11 4H5v16h6m3-12 4 4-4 4m-5-4h9"/>',

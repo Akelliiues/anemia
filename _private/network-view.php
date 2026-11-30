@@ -15,12 +15,11 @@ $query->execute($networkParams);
 $districts=$query->fetchAll(PDO::FETCH_COLUMN);
 $provinceFilter=$_GET['booking_province']??'';
 $provinceCodes=array_unique(array_map(static fn(string $district): string=>substr($district,0,2),$districts));
-$bookingProvinces=[];
-if ($bookingTab && !$ownFacility && $provinceCodes) {
-    $provinceQuery=$db->prepare('SELECT code,name FROM anemia_province WHERE code IN ('.implode(',',array_fill(0,count($provinceCodes),'?')).') ORDER BY name');
-    $provinceQuery->execute(array_values($provinceCodes));
-    $bookingProvinces=$provinceQuery->fetchAll(PDO::FETCH_KEY_PAIR);
-}
+$provinceNames=array_column(require __DIR__.'/provinces.php',1,0);
+$districtNames=anemiaNetworkDistrictNames();
+$districtLabel=static fn(string $code): string=>$districtNames[$code]??('ไม่พบชื่ออำเภอหรือเขต ('.$code.')');
+$bookingProvinces=$bookingTab && !$ownFacility?array_intersect_key($provinceNames,array_fill_keys($provinceCodes,true)):[];
+asort($bookingProvinces,SORT_STRING);
 if (!is_string($provinceFilter) || !isset($bookingProvinces[$provinceFilter])) $provinceFilter='';
 if ($provinceFilter!=='') $districts=array_values(array_filter($districts,static fn(string $district): bool=>str_starts_with($district,$provinceFilter)));
 if (!in_array($districtFilter,$districts,true)) $districtFilter=$bookingTab && count($districts)>1?'':($districts[0]??'');
@@ -71,7 +70,7 @@ if (!$bookingTab || $ownFacility || $provinceFilter!=='') {
     $bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at,'.anemiaBookingOwnerSql().' AS queue_owner':'';
     $bookingJoin=$bookingTab?' LEFT JOIN anemia_network_booking b ON b.facility_code=f.code':'';
     $limit=$bookingTab?' LIMIT 51 OFFSET '.(($bookingPage-1)*50):'';
-    $query=$db->prepare("SELECT f.code,f.facility_key,f.name,f.kind,f.hub,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
+    $query=$db->prepare("SELECT f.code,f.facility_key,f.name,f.kind,f.district,f.hub,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
       (SELECT COUNT(*) FROM anemia_contact_queue q WHERE q.facility_key=f.facility_key AND q.state<>'closed') AS open_requests
       FROM anemia_network_facility f LEFT JOIN anemia_network_facility h ON h.code=".anemiaEffectiveHub('f')."
       $bookingJoin WHERE $where ORDER BY f.name,f.code$limit");
@@ -121,9 +120,9 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
     <?php if ($pendingRegistry['samples']): ?>
      <p class="notice">แสดงตัวอย่างสูงสุด 20 รายการ รายการเดิมที่ไม่มีในไฟล์จะยังอยู่ในทะเบียน</p>
      <div class="tablewrap"><table class="admin-table">
-      <thead><tr><th>รหัส</th><th>หน่วยบริการ</th><th>อำเภอ</th><th>ผลตรวจ</th></tr></thead>
+      <thead><tr><th>รหัส</th><th>หน่วยบริการ</th><th>จังหวัด</th><th>อำเภอ / เขต</th><th>ผลตรวจ</th></tr></thead>
       <tbody><?php foreach ($pendingRegistry['samples'] as [$code,$name,$district,$status,$unmatched]): ?>
-       <tr><td><?= esc($code) ?></td><td><?= esc($name) ?></td><td><?= esc($district) ?></td><td><?= ['new'=>'เพิ่ม','changed'=>'ปรับปรุง','unchanged'=>'ตรงกับทะเบียน'][$status] ?><?= $unmatched?' · รอจับคู่':'' ?></td></tr>
+       <tr><td><?= esc($code) ?></td><td><?= esc($name) ?></td><td><?= esc($provinceNames[substr($district,0,2)]??'ไม่พบจังหวัด') ?></td><td><?= esc($districtLabel($district)) ?></td><td><?= ['new'=>'เพิ่ม','changed'=>'ปรับปรุง','unchanged'=>'ตรงกับทะเบียน'][$status] ?><?= $unmatched?' · รอจับคู่':'' ?></td></tr>
       <?php endforeach; ?></tbody>
      </table></div>
     <?php endif; ?>
@@ -170,7 +169,7 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
   <?php if ($bookingProvinces): ?><label>จังหวัด<select name="booking_province" onchange="this.form.elements.district.value='';this.form.submit()">
    <option value="">เลือกจังหวัด</option><?php foreach ($bookingProvinces as $code=>$name): ?><option value="<?= esc((string)$code) ?>" <?= (string)$code===$provinceFilter?'selected':'' ?>><?= esc($name) ?></option><?php endforeach; ?>
   </select></label><?php endif; ?>
-  <label>อำเภอ<select name="district" <?= !$bookingTab?'required':'' ?>><?php if ($bookingTab): ?><option value="">ทุกอำเภอ</option><?php endif; ?><?php foreach ($districts as $district): ?><option <?= $district===$districtFilter?'selected':'' ?>><?= esc($district) ?></option><?php endforeach; ?></select></label>
+  <label>อำเภอ / เขต<select name="district" <?= !$bookingTab?'required':'' ?>><?php if ($bookingTab): ?><option value="">ทุกอำเภอ</option><?php endif; ?><?php foreach ($districts as $district): ?><option value="<?= esc($district) ?>" <?= $district===$districtFilter?'selected':'' ?>><?= esc(($provinceFilter===''?($provinceNames[substr($district,0,2)]??'ไม่พบจังหวัด').' · ':'').$districtLabel($district)) ?></option><?php endforeach; ?></select></label>
   <?php if ($bookingTab): ?>
    <label>ค้นหาหน่วยบริการ<input type="search" name="booking_search" maxlength="80" value="<?= esc($bookingSearch) ?>" placeholder="ชื่อหรือรหัสหน่วยบริการ"></label>
    <label>ประเภท<select name="booking_type">

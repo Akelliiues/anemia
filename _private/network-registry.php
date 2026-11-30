@@ -19,7 +19,9 @@ function anemiaRegistryPlan(PDO $db,string $csv,bool $lock=false): array
     }
     $lines=preg_split('/\R/u',trim(preg_replace('/^\xEF\xBB\xBF/','',$csv)));
     if (count($lines)>20001) throw new DomainException('กรุณาแบ่งไฟล์ให้มีไม่เกิน 20,000 รายการ');
-    if (str_getcsv(array_shift($lines),',','"','')!==['code','district','kind','name','directory_index']) {
+    $header=str_getcsv(array_shift($lines),',','"','');
+    $columns=['code','district','kind','name','directory_index'];
+    if ($header!==$columns && $header!==[...$columns,'จังหวัด','อำเภอ / เขต']) {
         throw new DomainException('หัวตารางไม่ตรงกับไฟล์ตัวอย่าง');
     }
     $rows=[];
@@ -32,10 +34,13 @@ function anemiaRegistryPlan(PDO $db,string $csv,bool $lock=false): array
         $fields=str_getcsv($record,',','"','');
         [$code,$district,$kind,$name,$directoryIndex]=array_pad(array_map('trim',$fields),5,'');
         $province=$provinces[substr($district,0,2)]??null;
-        if (count($fields)!==5 || !preg_match('/^[0-9]{5,12}$/D',$code) || isset($rows[$code]) ||
+        if (count($fields)!==count($header) || !preg_match('/^[0-9]{5,12}$/D',$code) || isset($rows[$code]) ||
             !preg_match('/^[0-9]{4}$/D',$district) || !$province || !in_array($kind,['hospital','primary'],true) ||
             !preg_match('/^.{1,255}$/usD',$name)) {
             throw new DomainException('ข้อมูลไม่ถูกต้องหรือรหัสซ้ำที่บรรทัด '.($line+2));
+        }
+        if (count($header)===7 && (trim($fields[5])!==$province || trim($fields[6])!==(anemiaNetworkDistrictNames()[$district]??null))) {
+            throw new DomainException('ชื่อจังหวัดหรืออำเภอไม่ตรงกับรหัสที่บรรทัด '.($line+2));
         }
         $previous=$old[$code]??null;
         $pending=anemiaUnmatchedFacilityKey($code);

@@ -8,13 +8,14 @@ $published=$editions['published']??null;
 $example=anemiaVoiceExamples()[$slot];
 $articles=anemiaVoiceArticles();
 $slots=anemiaVoiceSlots();
-$group=$slot==='home'?'home':(isset($articles[$slot])?'knowledge':'results');
+$programmeSlots=anemiaVoiceProgrammeSlots();
+$group=$slot==='home'?'home':(isset($articles[$slot])?'knowledge':(isset($programmeSlots[$slot])?'programme':'results'));
 $mediaPositions=['start'=>'ก่อนเนื้อหา','middle'=>'ระหว่างเนื้อหากับข้อแนะนำ','end'=>'ท้ายบทความ'];
 $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'มีบางเรื่องให้ดูเพิ่ม','high'=>'แนะนำให้ตรวจเพิ่ม','unknown'=>'ข้อมูลยังไม่พอสรุป'];
 ?>
 <section class="card voice-coach-admin">
  <nav class="voice-coach-tabs" aria-label="หมวด Voice Coach">
-  <?php foreach (['home'=>['หน้าหลัก','home','home'],'results'=>['ผลประเมิน','low','ready'],'knowledge'=>['คลังความรู้',array_key_first($articles),'book']] as $key=>[$label,$first,$icon]): ?>
+  <?php foreach (['home'=>['หน้าหลัก','home','home'],'results'=>['ผลประเมิน','low','ready'],'knowledge'=>['คลังความรู้',array_key_first($articles),'book'],'programme'=>['กิจกรรม 12 สัปดาห์',array_key_first($programmeSlots),'calendar']] as $key=>[$label,$first,$icon]): ?>
    <a href="dashboard.php?view=voice-coach&amp;slot=<?= esc($group===$key?$slot:$first) ?>" <?= $group===$key?'aria-current="page"':'' ?>><?= workspaceIcon($icon) ?> <?= esc($label) ?></a>
   <?php endforeach; ?>
  </nav>
@@ -24,6 +25,16 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
    <a href="dashboard.php?view=voice-coach&amp;slot=<?= esc($key) ?>" <?= $slot===$key?'aria-current="page"':'' ?>><?= esc($label) ?></a>
   <?php endforeach; ?>
  </nav>
+ <?php elseif ($group==='programme'): ?>
+ <form method="get" class="network-form voice-article-picker">
+  <input type="hidden" name="view" value="voice-coach">
+  <label>หัวข้อประจำสัปดาห์<select name="slot">
+   <?php foreach ($programmeSlots as $key=>[$label]): ?>
+    <option value="<?= esc($key) ?>" <?= $slot===$key?'selected':'' ?>><?= esc($label) ?></option>
+   <?php endforeach; ?>
+  </select></label>
+  <button type="submit" class="action"><?= workspaceIcon('book') ?> เปิดหัวข้อ</button>
+ </form>
  <?php elseif ($group==='knowledge'):
   $categories=[];
   foreach ($articles as $key=>[$title,,$category]) $categories[$category][$key]=$title;

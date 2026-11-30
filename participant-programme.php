@@ -105,6 +105,19 @@ if ($account!==null) {
 }
 $next=anemiaProgrammeNextWeek($completed);
 $phase=!isset($assessments['before'])?'before':($next===null && !isset($assessments['after'])?'after':null);
+$weekVoice=null;
+if ($ready && $phase===null && $next!==null) {
+    try {
+        require_once __DIR__.'/_private/voice-coach.php';
+        anemiaEnsureVoiceCoach($db);
+        $query=$db->prepare("SELECT display_text,audio IS NOT NULL AS has_audio FROM anemia_voice_coach WHERE slot=? AND edition='published'");
+        $query->execute(['week-'.$next]);
+        $weekVoice=$query->fetch(PDO::FETCH_ASSOC);
+    } catch (Throwable $error) {
+        error_log('Anemia programme Voice Coach: '.get_class($error));
+    }
+}
+
 ?>
 <!doctype html>
 <html lang="th">
@@ -202,6 +215,15 @@ $phase=!isset($assessments['before'])?'before':($next===null && !isset($assessme
          <?php elseif (in_array($next,[8,11],true)): ?><a class="programme-resource" href="https://www.who.int/news-room/fact-sheets/detail/anaemia">อ่านเพิ่มเติมเรื่องโลหิตจางจาก WHO (ภาษาอังกฤษ)</a>
          <?php elseif (in_array($next,[4,9,10],true)): ?><a class="programme-resource" href="https://ods.od.nih.gov/factsheets/Iron-Consumer/">อ่านเพิ่มเติมเรื่องธาตุเหล็กจาก NIH (ภาษาอังกฤษ)</a><?php endif; ?>
          <?php if ($weeks[$next][2]!==''): ?><a class="programme-resource" href="<?= programmeEscape($weeks[$next][2]) ?>" target="_blank" rel="noopener">เปิดหน้าที่ใช้ทำกิจกรรม (แท็บใหม่)</a><?php endif; endif; ?>
+        <?php if ($weekVoice): ?>
+         <section class="programme-reading">
+          <h3><?= workspaceIcon('play') ?> Voice Coach ประจำสัปดาห์</h3>
+          <p><?= programmeEscape($weekVoice['display_text']) ?></p>
+          <?php if ($weekVoice['has_audio']): ?>
+           <audio controls preload="none" src="voice-coach.php?audio=week-<?= $next ?>" aria-label="ฟังคำแนะนำประจำสัปดาห์"></audio>
+          <?php endif; ?>
+         </section>
+        <?php endif; ?>
         <p><strong>ลองทำ</strong> · <?= programmeEscape($weeks[$next][1]) ?></p>
         <form method="post" action="<?= programmeEscape($programmeUrl) ?>#programme-next">
           <?php programmeFormFields($csrf,'week',$programmeVersion); ?>

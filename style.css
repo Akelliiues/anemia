@@ -2819,14 +2819,14 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .voice-coach audio[hidden] {display:none;}
 .voice-coach [data-voice-error]:empty {display:none;}
 .voice-coach-tabs {
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-bottom:.8rem;
- border-bottom:1px solid var(--line);
+ display:grid;grid-template-columns:repeat(4,minmax(max-content,1fr));gap:0;margin-bottom:.8rem;
+ border-bottom:1px solid var(--line);overflow-x:auto;
 }
 .voice-coach-tabs a {
  display:flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:.5rem .65rem;
  text-decoration:none;color:var(--muted);font-weight:650;
 }
-.voice-coach-tabs a {border-bottom:3px solid transparent;margin-bottom:-1px;border-radius:8px 8px 0 0;}
+.voice-coach-tabs a {border-bottom:3px solid transparent;white-space:nowrap;border-radius:8px 8px 0 0;}
 .voice-coach-tabs a svg {width:17px;height:17px;flex:none;}
 .voice-coach-tabs a:hover {background:color-mix(in srgb,var(--violet) 8%,transparent);}
 .voice-coach-tabs [aria-current] {color:var(--violet);border-bottom-color:var(--violet);}

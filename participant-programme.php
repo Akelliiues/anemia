@@ -151,7 +151,7 @@ if ($voiceWeek!==null && ($ready || $account===null)) {
 <script src="theme.js?v=5"></script>
 <link rel="stylesheet" href="style.css?v=portal-ui-v136">
 <script defer src="installed-update.js"></script><script defer src="public-navigation.js?v=3"></script>
-<link rel="stylesheet" href="participant-programme.css?v=13">
+<link rel="stylesheet" href="participant-programme.css?v=14">
 <script defer src="participant-programme.js?v=4"></script>
 </head>
 <body class="participant-profile-page programme-page">
@@ -161,8 +161,26 @@ if ($voiceWeek!==null && ($ready || $account===null)) {
   <header class="programme-heading">
     <div class="programme-orbits" aria-hidden="true"><i></i><i></i><i></i></div>
     <h1 class="title">กิจกรรมเรียนรู้ 12 สัปดาห์</h1>
-    <p>เลือกเรียนสัปดาห์ไหนก่อนก็ได้ ในเวลาที่คุณสะดวก</p>
-    <p class="programme-draft"><strong>ฉบับทดลอง</strong> กิจกรรมและแบบประเมินนี้จัดทำเพื่อทดลองระบบ อยู่ระหว่างรอเครื่องมือที่โครงการอนุมัติ คะแนนใช้ทบทวนความรู้และไม่ใช้วินิจฉัยภาวะโลหิตจาง</p>
+    <?php if ($ready || $account===null): ?>
+    <section class="programme-navigation" aria-labelledby="programme-progress-label">
+      <div class="programme-progress-line">
+       <h2 id="programme-progress-label">ความคืบหน้าของฉัน</h2>
+       <strong>ผ่านแล้ว <?= count($completed) ?> / <?= count($weeks) ?> · เหลือ <?= count($weeks)-count($completed) ?> สัปดาห์</strong>
+      </div>
+      <progress value="<?= count($completed) ?>" max="<?= count($weeks) ?>" aria-labelledby="programme-progress-label"></progress>
+      <nav class="programme-step-list" aria-label="เลือกสัปดาห์">
+       <?php foreach ($weeks as $week=>[$title]):
+        $done=in_array($week,$completed,true);
+        $selected=$week===$voiceWeek;
+        $label='สัปดาห์ที่ '.$week.' · '.$title.' · '.($done?'ผ่านแล้ว':'ยังไม่ผ่าน').($selected?' · กำลังดู':'');
+       ?>
+        <a class="programme-step<?= $done?' is-done':'' ?><?= $selected?' is-current':'' ?>" href="<?= programmeEscape($weekLink($week)) ?>" <?= $selected?'aria-current="step"':'' ?> aria-label="<?= programmeEscape($label) ?>" title="<?= programmeEscape($label) ?>"><?= $week ?> <?= workspaceIcon($done?'check':'play') ?></a>
+       <?php endforeach; ?>
+      </nav>
+      <?php if ($ready && $phase===null && $resume!==null): ?><a class="programme-resume" href="<?= programmeEscape($weekLink($resume)) ?>">ทำต่อสัปดาห์ที่ <?= $resume ?></a><?php endif; ?>
+      <?php if ($activeRoom && str_starts_with($programmeVersion,'school-')): ?><small>รับ 1 แต้มเมื่อผ่านแต่ละสัปดาห์ครั้งแรก</small><?php endif; ?>
+    </section>
+    <?php endif; ?>
   </header>
   <?php if ($schoolRooms): ?>
     <form method="get" class="network-form">
@@ -184,24 +202,6 @@ if ($voiceWeek!==null && ($ready || $account===null)) {
     </section>
   <?php endif; ?>
   <?php if ($ready || $account===null): ?>
-    <section class="programme-card programme-navigation" aria-labelledby="programme-progress-label">
-      <div class="programme-progress-line">
-       <h2 id="programme-progress-label">ความคืบหน้าของฉัน</h2>
-       <strong>ผ่านแล้ว <?= count($completed) ?> / <?= count($weeks) ?> · เหลือ <?= count($weeks)-count($completed) ?> สัปดาห์</strong>
-      </div>
-      <progress value="<?= count($completed) ?>" max="<?= count($weeks) ?>" aria-labelledby="programme-progress-label"></progress>
-      <nav class="programme-step-list" aria-label="เลือกสัปดาห์">
-       <?php foreach ($weeks as $week=>[$title]):
-        $done=in_array($week,$completed,true);
-        $selected=$week===$voiceWeek;
-        $label='สัปดาห์ที่ '.$week.' · '.$title.' · '.($done?'ผ่านแล้ว':'ยังไม่ผ่าน').($selected?' · กำลังดู':'');
-       ?>
-        <a class="programme-step<?= $done?' is-done':'' ?><?= $selected?' is-current':'' ?>" href="<?= programmeEscape($weekLink($week)) ?>" <?= $selected?'aria-current="step"':'' ?> aria-label="<?= programmeEscape($label) ?>" title="<?= programmeEscape($label) ?>"><?= $week ?> <?= workspaceIcon($done?'check':'play') ?></a>
-       <?php endforeach; ?>
-      </nav>
-      <?php if ($ready && $phase===null && $resume!==null): ?><a class="programme-resume" href="<?= programmeEscape($weekLink($resume)) ?>">ทำต่อสัปดาห์ที่ <?= $resume ?></a><?php endif; ?>
-      <?php if ($activeRoom && str_starts_with($programmeVersion,'school-')): ?><small>รับ 1 แต้มเมื่อผ่านแต่ละสัปดาห์ครั้งแรก</small><?php endif; ?>
-    </section>
     <?php if ($review!==null): ?>
       <?php
        $completedReview=in_array($review,$completed,true);

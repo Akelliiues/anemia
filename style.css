@@ -3079,3 +3079,23 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .booking-toggle-feedback {display:block;max-width:20ch;margin-inline-start:auto;color:var(--muted);}
 .booking-toggle-feedback:empty {display:none;}
 @media(prefers-reduced-motion:reduce) {.booking-toggle-track::after {transition:none;}}
+
+.booking-match-panel {padding:clamp(.85rem,2vw,1.3rem);}
+.booking-match-heading,.booking-match-actions {display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;}
+.booking-match-heading h3,.booking-match-comparison h4 {margin:0;}
+.booking-match-comparison {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:.85rem;margin-top:.85rem;align-items:start;}
+.booking-match-reference,.booking-match-candidates {min-width:0;padding:.85rem;border:1px solid var(--line);border-radius:.75rem;}
+.booking-match-reference {background:var(--soft-active);}
+.booking-match-reference dl {display:grid;grid-template-columns:auto 1fr;gap:.25rem .8rem;margin:0;}
+.booking-match-reference dd {margin:0;font-weight:650;overflow-wrap:anywhere;}
+.booking-match-options {display:grid;gap:.4rem;min-width:0;max-height:22rem;overflow:auto;padding:.3rem;border:0;margin:0;}
+.booking-match-options legend {font-weight:650;padding-inline:.3rem;}
+.booking-match-option {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.55rem;padding:.6rem;border:1px solid var(--line);border-radius:.6rem;cursor:pointer;}
+.booking-match-option input {margin-top:.4rem;accent-color:var(--violet);}
+.booking-match-option:has(input:checked) {border-color:var(--violet);background:var(--soft-active);}
+.booking-match-option:focus-within {outline:2px solid var(--violet);outline-offset:1px;}
+.booking-match-address {display:block;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere;}
+.booking-match-suggestion {color:var(--violet);font-weight:700;}
+.booking-match-actions,.booking-match-occupied {margin-top:.65rem;}
+.booking-match-occupied summary {cursor:pointer;}
+@media(max-width:720px) {.booking-match-comparison {grid-template-columns:minmax(0,1fr);}}

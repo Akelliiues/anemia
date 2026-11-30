@@ -1,34 +1,73 @@
 <?php if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; } ?>
 <?php if ($bookingMatch): ?>
  <?php
-  $linked=array_fill_keys($db->query('SELECT facility_key FROM anemia_network_facility')->fetchAll(PDO::FETCH_COLUMN),true);
-  $matchChoices=[];
+  $linked=$db->query('SELECT facility_key,code FROM anemia_network_facility')->fetchAll(PDO::FETCH_KEY_PAIR);
+  $available=[];
+  $occupied=[];
   $normalized=anemiaDirectoryMatchName($bookingMatch['name'],$bookingMatch['kind']);
   foreach (anemiaFacilityDirectory() as $number=>$unit) {
-      if (anemiaDirectoryAreaMatch($unit,$bookingMatch['province'],$bookingMatch['district'],$bookingMatch['kind'])) {
-          $matchChoices[$number]=[$unit,isset($linked[anemiaFacilityKey($unit)]),anemiaDirectoryMatchName($unit[0],$bookingMatch['kind'])===$normalized];
+      if (!anemiaDirectoryAreaMatch($unit,$bookingMatch['province'],$bookingMatch['district'],$bookingMatch['kind'])) continue;
+      $owner=$linked[anemiaFacilityKey($unit)]??null;
+      if ($owner!==null) {
+          $occupied[]=[$unit,$owner];
+      } else {
+          $available[$number]=[$unit,anemiaDirectoryMatchName($unit[0],$bookingMatch['kind'])===$normalized];
       }
   }
-  uasort($matchChoices,static fn(array $a,array $b): int=>($a[1]<=>$b[1]) ?: ($b[2]<=>$a[2]) ?: strcmp($a[0][0],$b[0][0]));
+  uasort($available,static fn(array $a,array $b): int=>($b[1]<=>$a[1]) ?: strcmp($a[0][0],$b[0][0]));
+  $matchReturn='dashboard.php?'.http_build_query($bookingFilters+['booking_page'=>$bookingPage]);
  ?>
- <section class="card" aria-labelledby="booking-match-heading">
-  <h3 id="booking-match-heading"><?= workspaceIcon('link') ?> จับคู่ <?= esc($bookingMatch['name']) ?></h3>
-  <p class="notice">HCODE <?= esc($bookingMatch['code']) ?> · <?= esc(anemiaNetworkDistrictNames()[$bookingMatch['district']]??$bookingMatch['district']) ?> · <?= esc($bookingMatch['province']) ?></p>
-  <?php if (array_filter($matchChoices,static fn(array $choice): bool=>!$choice[1])): ?>
-   <form method="post" class="network-form">
-    <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-    <input type="hidden" name="network_action" value="directory-match">
-    <input type="hidden" name="facility" value="<?= esc($bookingMatch['code']) ?>">
-    <label>หน่วยบริการในหน้าค้นหา<select name="directory_index" required>
-     <option value="">เลือกชื่อและตรวจที่อยู่ให้ตรงกัน</option>
-     <?php foreach ($matchChoices as $number=>[$unit,$taken,$suggested]): ?>
-      <option value="<?= $number ?>" <?= $taken?'disabled':'' ?>><?= esc(($taken?'ผูกกับรหัสอื่นแล้ว · ':($suggested?'ชื่อตรง · ':'')).$unit[0].' · '.$unit[1]) ?></option>
-     <?php endforeach; ?>
-    </select></label>
-    <button class="action primary" type="submit"><?= workspaceIcon('link') ?> ยืนยันการจับคู่</button>
-   </form>
-  <?php else: ?><p class="notice">ไม่พบรายการว่างที่มีอำเภอ จังหวัด และประเภทตรงกันในสารบบหน้าค้นหา</p><?php endif; ?>
-  <a class="action" href="dashboard.php?<?= esc(http_build_query($bookingFilters+['booking_page'=>$bookingPage])) ?>">กลับรายการหน่วยบริการ</a>
+ <section class="card booking-match-panel" aria-labelledby="booking-match-heading">
+  <div class="booking-match-heading">
+   <h3 id="booking-match-heading"><?= workspaceIcon('link') ?> จับคู่หน่วยบริการ</h3>
+   <a class="action" href="<?= esc($matchReturn) ?>"><?= workspaceIcon('back') ?> กลับรายการ</a>
+  </div>
+  <div class="booking-match-comparison">
+   <section class="booking-match-reference" aria-label="ทะเบียน HCODE">
+    <h4><?= workspaceIcon('map') ?> ทะเบียน HCODE</h4>
+    <p><strong><?= esc($bookingMatch['name']) ?></strong></p>
+    <dl>
+     <dt>รหัสหน่วยบริการ</dt><dd><?= esc($bookingMatch['code']) ?></dd>
+     <dt>จังหวัด</dt><dd><?= esc($bookingMatch['province']) ?></dd>
+     <dt>อำเภอ / เขต</dt><dd><?= esc($districtLabel($bookingMatch['district'])) ?></dd>
+     <dt>ประเภท</dt><dd><?= $bookingMatch['kind']==='primary'?'รพ.สต.':'โรงพยาบาล' ?></dd>
+    </dl>
+   </section>
+   <section class="booking-match-candidates" aria-labelledby="booking-match-candidates">
+    <h4 id="booking-match-candidates"><?= workspaceIcon('filter') ?> ตัวเลือกจากหน้าค้นหา</h4>
+    <?php if ($available): ?>
+     <p class="notice">ตรวจชื่อและที่อยู่ให้ตรงกับหน่วยบริการก่อนเลือก ระบบแสดงเฉพาะประเภทและพื้นที่เดียวกัน</p>
+     <form method="post">
+      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+      <input type="hidden" name="network_action" value="directory-match">
+      <input type="hidden" name="facility" value="<?= esc($bookingMatch['code']) ?>">
+      <fieldset class="booking-match-options">
+       <legend>เลือกรายการที่ตรงกัน (<?= number_format(count($available)) ?>)</legend>
+       <?php foreach ($available as $number=>[$unit,$suggested]): ?>
+        <label class="booking-match-option">
+         <input type="radio" name="directory_index" value="<?= $number ?>" required>
+         <span><strong><?= esc($unit[0]) ?></strong><?php if ($suggested): ?> <small class="booking-match-suggestion">ชื่อตรงกัน</small><?php endif; ?><span class="booking-match-address"><?= esc($unit[1]) ?></span></span>
+        </label>
+       <?php endforeach; ?>
+      </fieldset>
+      <div class="booking-match-actions">
+       <a class="action" href="<?= esc($matchReturn) ?>">ข้ามไว้ก่อน</a>
+       <button class="action primary" type="submit"><?= workspaceIcon('link') ?> ยืนยันการจับคู่</button>
+      </div>
+     </form>
+    <?php else: ?>
+     <p class="notice">ไม่มีรายการที่เลือกได้ในพื้นที่นี้ ให้คงสถานะรอจับคู่ไว้และแจ้งผู้ดูแลทะเบียนตรวจข้อมูลหน้าค้นหา</p>
+    <?php endif; ?>
+    <?php if ($occupied): ?>
+     <details class="booking-match-occupied">
+      <summary>ดูรายการที่ผูกกับ HCODE อื่นแล้ว (<?= number_format(count($occupied)) ?>)</summary>
+      <ul><?php foreach ($occupied as [$unit,$owner]): ?>
+       <li><strong><?= esc($unit[0]) ?></strong> · HCODE <?= esc($owner) ?><br><small><?= esc($unit[1]) ?></small></li>
+      <?php endforeach; ?></ul>
+     </details>
+    <?php endif; ?>
+   </section>
+  </div>
  </section>
 <?php endif; ?>
 <?php if ($facilities): ?>

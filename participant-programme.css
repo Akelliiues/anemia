@@ -161,3 +161,14 @@
   .voice-programme-preview .programme-lesson-heading {grid-template-columns:1fr;}
   .voice-programme-preview .programme-illustration {height:auto;aspect-ratio:16 / 10;}
 }
+
+.programme-voice-heading {display:flex;align-items:center;gap:.65rem;margin:.2rem 0 .65rem;}
+.programme-voice-icon {display:grid;place-items:center;flex:none;width:2.25rem;height:2.25rem;border-radius:.7rem;background:var(--soft-active);color:var(--violet);}
+.programme-voice-icon svg {width:1.15rem;height:1.15rem;}
+.programme-voice-icon.has-audio {box-shadow:0 0 .8rem color-mix(in srgb,var(--violet) 28%,transparent);}
+@media(prefers-reduced-motion:no-preference) {
+  .programme-voice-icon.has-audio {animation:programme-voice-glow 1.7s ease-in-out 2;}
+}
+@keyframes programme-voice-glow {
+  50% {box-shadow:0 0 1.1rem .15rem color-mix(in srgb,var(--violet) 48%,transparent);}
+}

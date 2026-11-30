@@ -15,7 +15,10 @@
 <?php endif; ?>
 <?php if ($weekVoice && $audioPosition===$mediaPosition): ?>
          <section class="programme-reading">
-          <h3><?= workspaceIcon('play') ?> Voice Coach ประจำสัปดาห์</h3>
+          <h3 class="programme-voice-heading">
+           <span class="programme-voice-icon<?= $weekVoice['has_audio']?' has-audio':'' ?>" aria-hidden="true"><?= workspaceIcon('sound') ?></span>
+           Voice Coach ประจำสัปดาห์
+          </h3>
           <p><?= programmeEscape($weekVoice['display_text']) ?></p>
           <?php if ($weekVoice['has_audio']): ?>
            <audio controls preload="none" src="<?= programmeEscape($audioUrl??("voice-coach.php?audio=week-".$voiceWeek)) ?>" aria-label="ฟังคำแนะนำประจำสัปดาห์"></audio>

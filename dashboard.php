@@ -226,6 +226,17 @@ try {
             }
             if (!is_string($_POST['csrf']??null) || !hash_equals($token,$_POST['csrf'])) { http_response_code(403); exit('คำขอหมดอายุ'); }
             $action=$_POST['voice_action']??'';
+            if ($action==='video-storage' && isset(anemiaVoiceArticles()[$slot])) {
+                usageAuditEnsure($db);
+                try {
+                    anemiaKnowledgeVideoSaveStorage($db,$_POST['storage_key']??null);
+                    usageAuditWrite($db,$identity,'data-change','voice-video-storage');
+                    $_SESSION['voice_notice']='บันทึกพื้นที่เก็บวิดีโอแล้ว';
+                } catch (DomainException $error) {
+                    $_SESSION['voice_notice']=$error->getMessage();
+                }
+                header('Location: dashboard.php?view=voice-coach&slot='.$slot,true,303); exit;
+            }
             if (!in_array($action,['save','publish'],true)) { http_response_code(400); exit; }
             usageAuditEnsure($db);
             $input=$_POST;
@@ -240,7 +251,7 @@ try {
                     $previous=$lock->fetchAll(PDO::FETCH_KEY_PAIR);
                     $superseded=$previous[$action==='publish'?'published':'draft']??'';
                     if ($action==='save' && ($input['video_source']??'')==='upload' && ($_FILES['video_file']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE) {
-                        $input['uploaded_video']=$uploaded=anemiaKnowledgeVideoUpload($_FILES['video_file']);
+                        $input['uploaded_video']=$uploaded=anemiaKnowledgeVideoUpload($db,$_FILES['video_file']);
                     }
                 }
                 if ($action==='publish') anemiaVoicePublish($db,$slot,$staff);

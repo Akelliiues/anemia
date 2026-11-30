@@ -40,6 +40,25 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
  <?php endif; ?>
  <h2 class="voice-coach-slot-heading"><?= esc($slots[$slot]) ?></h2>
  <?php if ($voiceNotice!==''): ?><p class="notice" role="status"><?= esc($voiceNotice) ?></p><?php endif; ?>
+ <?php if ($group==='knowledge'):
+  $storageKey=anemiaKnowledgeVideoStorageKey($db);
+ ?>
+ <details class="card">
+  <summary><?= workspaceIcon('file') ?> ตั้งค่าที่เก็บวิดีโอ MP4</summary>
+  <p>เลือกพื้นที่สำหรับไฟล์ที่อัปโหลดใหม่ ไฟล์เดิมยังเปิดได้จากพื้นที่เดิมที่โฮสต์ลงทะเบียนไว้</p>
+  <form method="post" class="network-form">
+   <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+   <label>พื้นที่จัดเก็บ<select name="storage_key" required>
+    <?php if (!isset(anemiaKnowledgeVideoRoots()[$storageKey])): ?><option value="" selected disabled>พื้นที่เดิมไม่อยู่ในรายการของโฮสต์</option><?php endif; ?>
+    <?php foreach (anemiaKnowledgeVideoRoots() as $key=>$path): ?>
+     <option value="<?= esc($key) ?>" <?= $storageKey===$key?'selected':'' ?>><?= esc(($key==='default'?'ค่าเริ่มต้น':$key).' · '.$path) ?></option>
+    <?php endforeach; ?>
+   </select></label>
+   <small>ผู้ดูแลโฮสต์เพิ่มพื้นที่นอกโฟลเดอร์เว็บผ่าน ANEMIA_KNOWLEDGE_VIDEO_ROOTS</small>
+   <button class="action" name="voice_action" value="video-storage"><?= workspaceIcon('save') ?> บันทึกที่เก็บวิดีโอ</button>
+  </form>
+ </details>
+ <?php endif; ?>
  <div class="voice-coach-editor">
   <section>
    <h2><?= workspaceIcon('edit') ?> ฉบับร่าง</h2>

@@ -30,7 +30,7 @@ function anemiaVoiceExamples(): array
 
 function anemiaEnsureVoiceCoach(PDO $db): void
 {
-    if ($db->query('SELECT version FROM anemia_schema WHERE version=35')->fetchColumn()) return;
+    if ($db->query('SELECT version FROM anemia_schema WHERE version=36')->fetchColumn()) return;
     $db->exec("CREATE TABLE IF NOT EXISTS anemia_voice_coach (
         slot VARCHAR(12) CHARACTER SET ascii NOT NULL,
         edition ENUM('draft','published') NOT NULL,
@@ -48,6 +48,10 @@ function anemiaEnsureVoiceCoach(PDO $db): void
         PRIMARY KEY(slot,edition)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $db->exec('INSERT IGNORE INTO anemia_schema(version) VALUES (35)');
+    $db->exec("CREATE TABLE IF NOT EXISTS anemia_knowledge_video_storage (
+        id TINYINT UNSIGNED PRIMARY KEY, storage_key VARCHAR(32) CHARACTER SET ascii NOT NULL
+    ) ENGINE=InnoDB");
+    $db->exec('INSERT IGNORE INTO anemia_schema(version) VALUES (36)');
 }
 
 function anemiaVoiceSave(PDO $db,string $slot,array $input,array $file,string $actor): void

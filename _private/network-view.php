@@ -13,16 +13,28 @@ if (!preg_match('/^\d{4}$/D',$districtFilter)) $districtFilter='';
 $query=$db->prepare("SELECT DISTINCT district FROM anemia_network_facility f WHERE $networkScope ORDER BY district");
 $query->execute($networkParams);
 $districts=$query->fetchAll(PDO::FETCH_COLUMN);
-$provinceFilter=$_GET['booking_province']??'';
-$provinceCodes=array_unique(array_map(static fn(string $district): string=>substr($district,0,2),$districts));
-$provinceNames=array_column(require __DIR__.'/provinces.php',1,0);
+$hasFacilities=(bool)$districts;
+$provinceRows=require __DIR__.'/provinces.php';
+$provinceNames=array_column($provinceRows,1,0);
+$provinceRegions=array_column($provinceRows,2,0);
 $districtNames=anemiaNetworkDistrictNames();
 $districtLabel=static fn(string $code): string=>$districtNames[$code]??('ไม่พบชื่ออำเภอหรือเขต ('.$code.')');
-$bookingProvinces=$bookingTab && !$ownFacility?array_intersect_key($provinceNames,array_fill_keys($provinceCodes,true)):[];
+$provinceCodes=array_unique(array_map(static fn(string $district): string=>substr($district,0,2),$districts));
+$areaProvinces=array_intersect_key($provinceNames,array_fill_keys($provinceCodes,true));
+$areaRegions=array_values(array_unique(array_intersect_key($provinceRegions,$areaProvinces)));
+sort($areaRegions,SORT_NUMERIC);
+$requestedProvince=$_GET['booking_province']??substr($districtFilter,0,2);
+$inferredRegion=is_string($requestedProvince) && isset($areaProvinces[$requestedProvince])?$provinceRegions[$requestedProvince]:0;
+$requestedRegion=$_GET['network_region']??(string)$inferredRegion;
+$regionFilter=is_string($requestedRegion) && preg_match('/^(?:[1-9]|1[0-3])$/D',$requestedRegion) && in_array((int)$requestedRegion,$areaRegions,true)
+    ?(int)$requestedRegion:(count($areaRegions)===1?$areaRegions[0]:0);
+$bookingProvinces=array_filter($areaProvinces,static fn($name,$code): bool=>$provinceRegions[$code]===$regionFilter,ARRAY_FILTER_USE_BOTH);
 asort($bookingProvinces,SORT_STRING);
-if (!is_string($provinceFilter) || !isset($bookingProvinces[$provinceFilter])) $provinceFilter='';
-if ($provinceFilter!=='') $districts=array_values(array_filter($districts,static fn(string $district): bool=>str_starts_with($district,$provinceFilter)));
-if (!in_array($districtFilter,$districts,true)) $districtFilter=$bookingTab && count($districts)>1?'':($districts[0]??'');
+$provinceFilter=is_string($requestedProvince) && isset($bookingProvinces[$requestedProvince])?$requestedProvince
+    :(count($bookingProvinces)===1?(string)array_key_first($bookingProvinces):'');
+$districts=array_values(array_filter($districts,static fn(string $district): bool=>$ownFacility || ($provinceFilter!=='' && str_starts_with($district,$provinceFilter))));
+usort($districts,static fn(string $a,string $b): int=>strcmp($districtLabel($a),$districtLabel($b)));
+if (!in_array($districtFilter,$districts,true)) $districtFilter=count($districts)===1?$districts[0]:'';
 $bookingSearch=is_string($_GET['booking_search']??null)?trim($_GET['booking_search']):'';
 if (strlen($bookingSearch)>240) $bookingSearch='';
 $bookingType=in_array($_GET['booking_type']??null,['hospital','primary'],true)?$_GET['booking_type']:'';
@@ -34,10 +46,10 @@ $bookingMatchCode=$_GET['booking_match']??'';
 $bookingMatch=$bookingTab && is_string($bookingMatchCode) && preg_match('/^\d{5,12}$/D',$bookingMatchCode)
     ?anemiaNetworkMatchFacility($db,$isAdmin,$grant,$bookingMatchCode):null;
 if ($bookingMatch && $bookingMatch['facility_key']!==anemiaUnmatchedFacilityKey($bookingMatch['code'])) $bookingMatch=null;
-$bookingFilters=['view'=>'network','network_tab'=>'booking','booking_province'=>$provinceFilter,'district'=>$districtFilter,
+$bookingFilters=['view'=>'network','network_tab'=>'booking','network_region'=>$regionFilter?:'','booking_province'=>$provinceFilter,'district'=>$districtFilter,
     'booking_search'=>$bookingSearch,'booking_type'=>$bookingType,'booking_status'=>$bookingStatus,'booking_match_state'=>$bookingMatchState];
 $facilities=[];
-if (!$bookingTab || $ownFacility || $provinceFilter!=='') {
+if ($bookingTab?($ownFacility || $provinceFilter!==''):$districtFilter!=='') {
     $where=$networkScope;
     $params=$networkParams;
     if (!$bookingTab || $districtFilter!=='') {
@@ -84,8 +96,8 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
 <section class="card admin-report stack network-panel">
  <h2><?= workspaceIcon('hospital') ?> เครือข่ายโรงพยาบาลและ รพ.สต.</h2>
  <?php if (!$ownFacility): ?><nav class="actions" aria-label="จัดการเครือข่าย">
-  <a class="action<?= !$bookingTab?' primary':'' ?>" href="dashboard.php?view=network&amp;district=<?= esc($districtFilter) ?>" <?= !$bookingTab?'aria-current="page"':'' ?>><?= workspaceIcon('map') ?> แม่ข่าย</a>
-  <a class="action<?= $bookingTab?' primary':'' ?>" href="dashboard.php?view=network&amp;network_tab=booking&amp;district=<?= esc($districtFilter) ?>" <?= $bookingTab?'aria-current="page"':'' ?>><?= workspaceIcon('calendar') ?> การรับจองออนไลน์</a>
+  <a class="action<?= !$bookingTab?' primary':'' ?>" href="dashboard.php?<?= esc(http_build_query(array_diff_key($bookingFilters,['network_tab'=>true]))) ?>" <?= !$bookingTab?'aria-current="page"':'' ?>><?= workspaceIcon('map') ?> แม่ข่าย</a>
+  <a class="action<?= $bookingTab?' primary':'' ?>" href="dashboard.php?<?= esc(http_build_query($bookingFilters)) ?>" <?= $bookingTab?'aria-current="page"':'' ?>><?= workspaceIcon('calendar') ?> การรับจองออนไลน์</a>
  </nav><?php endif; ?>
  <?php if ($networkNotice!==''): ?><p role="status" class="status"><?= esc($networkNotice) ?></p><?php endif; ?>
  <?php if ($isAdmin && $bookingTab): $trialEnabled=anemiaBookingTrialEnabled($db); ?>
@@ -160,17 +172,33 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
  </details>
  </div>
  <?php endif; ?>
- <?php if (!$districts): ?>
+ <?php if (!$hasFacilities): ?>
   <p class="network-empty"><?= workspaceIcon('map') ?> ยังไม่มีหน่วยบริการในขอบเขตที่รับผิดชอบ</p>
  <?php else: ?>
- <form method="get" class="admin-filters">
+ <form method="get" class="network-area-filters">
   <input type="hidden" name="view" value="network">
   <?php if ($bookingTab): ?><input type="hidden" name="network_tab" value="booking"><?php endif; ?>
-  <?php if ($bookingProvinces): ?><label>จังหวัด<select name="booking_province" onchange="this.form.elements.district.value='';this.form.submit()">
-   <option value="">เลือกจังหวัด</option><?php foreach ($bookingProvinces as $code=>$name): ?><option value="<?= esc((string)$code) ?>" <?= (string)$code===$provinceFilter?'selected':'' ?>><?= esc($name) ?></option><?php endforeach; ?>
-  </select></label><?php endif; ?>
-  <label>อำเภอ / เขต<select name="district" <?= !$bookingTab?'required':'' ?>><?php if ($bookingTab): ?><option value="">ทุกอำเภอ</option><?php endif; ?><?php foreach ($districts as $district): ?><option value="<?= esc($district) ?>" <?= $district===$districtFilter?'selected':'' ?>><?= esc(($provinceFilter===''?($provinceNames[substr($district,0,2)]??'ไม่พบจังหวัด').' · ':'').$districtLabel($district)) ?></option><?php endforeach; ?></select></label>
-  <?php if ($bookingTab): ?>
+  <div class="network-area-fields">
+   <?php if (!$ownFacility): ?>
+   <label>เขตสุขภาพ<select name="network_region" onchange="this.form.elements.booking_province.value='';this.form.elements.district.value='';this.form.submit()">
+    <option value="">เลือกเขตสุขภาพ</option>
+    <?php foreach ($areaRegions as $networkRegion): ?>
+     <option value="<?= $networkRegion ?>" <?= $networkRegion===$regionFilter?'selected':'' ?>>เขตสุขภาพที่ <?= $networkRegion ?><?= $networkRegion===13?' · กรุงเทพมหานคร':'' ?></option>
+    <?php endforeach; ?>
+   </select></label>
+   <label>จังหวัด<select name="booking_province" <?= !$regionFilter?'disabled':'' ?> onchange="this.form.elements.district.value='';this.form.submit()">
+    <option value=""><?= $regionFilter?'เลือกจังหวัด':'เลือกเขตสุขภาพก่อน' ?></option>
+    <?php foreach ($bookingProvinces as $code=>$name): ?><option value="<?= esc((string)$code) ?>" <?= (string)$code===$provinceFilter?'selected':'' ?>><?= esc($name) ?></option><?php endforeach; ?>
+   </select></label>
+   <?php endif; ?>
+   <label>อำเภอ / เขต<select name="district" <?= !$ownFacility && $provinceFilter===''?'disabled':'' ?> >
+    <option value=""><?= !$ownFacility && $provinceFilter===''?'เลือกจังหวัดก่อน':($bookingTab?'ทุกอำเภอ / เขต':'เลือกอำเภอ / เขต') ?></option>
+    <?php foreach ($districts as $district): ?><option value="<?= esc($district) ?>" <?= $district===$districtFilter?'selected':'' ?>><?= esc($districtLabel($district)) ?></option><?php endforeach; ?>
+   </select></label>
+   <button type="submit" class="action primary"><?= workspaceIcon('filter') ?> แสดงหน่วยบริการ</button>
+  </div>
+  <?php if ($bookingTab && ($provinceFilter!=='' || $ownFacility)): ?>
+  <div class="network-area-fields network-area-refinements">
    <label>ค้นหาหน่วยบริการ<input type="search" name="booking_search" maxlength="80" value="<?= esc($bookingSearch) ?>" placeholder="ชื่อหรือรหัสหน่วยบริการ"></label>
    <label>ประเภท<select name="booking_type">
     <?php foreach ([''=>'ทุกประเภท','hospital'=>'โรงพยาบาล','primary'=>'รพ.สต.'] as $key=>$label): ?><option value="<?= esc($key) ?>" <?= $bookingType===$key?'selected':'' ?>><?= esc($label) ?></option><?php endforeach; ?>
@@ -179,10 +207,13 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
    <label>สถานะ<select name="booking_status">
     <?php foreach ([''=>'ทุกสถานะ','on'=>'รับจองออนไลน์ได้','off'=>'รับจองออนไลน์ไม่ได้'] as $key=>$label): ?><option value="<?= esc($key) ?>" <?= $bookingStatus===$key?'selected':'' ?>><?= esc($label) ?></option><?php endforeach; ?>
    </select></label>
+  </div>
   <?php endif; ?>
-  <button type="submit" class="action"><?= workspaceIcon('map') ?>แสดงหน่วยบริการ</button>
  </form>
- <?php if ($bookingTab): ?>
+ <?php if (!$ownFacility && !$regionFilter): ?><p class="notice">เลือกเขตสุขภาพเพื่อเริ่มค้นหาหน่วยบริการ</p>
+ <?php elseif (!$ownFacility && $provinceFilter===''): ?><p class="notice">เลือกจังหวัดเพื่อดูหน่วยบริการ</p>
+ <?php elseif (!$bookingTab && $districtFilter===''): ?><p class="notice">เลือกอำเภอหรือเขตเพื่อดูเครือข่ายแม่ข่าย</p>
+ <?php elseif ($bookingTab): ?>
  <?php require __DIR__.'/network-booking-view.php'; ?>
  <?php else: ?>
  <div class="tablewrap"><table class="admin-table">

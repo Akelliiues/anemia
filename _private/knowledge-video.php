@@ -8,9 +8,9 @@ function anemiaKnowledgeVideoRoots(): array
 {
     $default=getenv('ANEMIA_KNOWLEDGE_VIDEO_STORAGE') ?: dirname(__DIR__,2).'/anemia-knowledge-media-'.substr(hash('sha256',dirname(__DIR__)),0,12);
     $extra=json_decode(getenv('ANEMIA_KNOWLEDGE_VIDEO_ROOTS') ?: '{}',true);
-    $roots=['default'=>$default];
+    $roots=['default'=>$default,'inside'=>__DIR__.'/knowledge-media'];
     foreach (is_array($extra)?$extra:[] as $key=>$path) {
-        if (is_string($key) && preg_match('/^[a-z][a-z0-9_-]{0,31}$/D',$key) && is_string($path) && $key!=='default') $roots[$key]=$path;
+        if (is_string($key) && preg_match('/^[a-z][a-z0-9_-]{0,31}$/D',$key) && is_string($path) && !isset($roots[$key])) $roots[$key]=$path;
     }
     return $roots;
 }
@@ -39,6 +39,15 @@ function anemiaKnowledgeVideoRoot(string $path,bool $create=false): ?string
     return $resolved!==false && is_dir($resolved) && $isPrivate($resolved)?$resolved:null;
 }
 
+function anemiaKnowledgeVideoDirectory(string $key,string $path,bool $create): ?string
+{
+    if ($key!=='inside') return anemiaKnowledgeVideoRoot($path,$create && $key==='default');
+    if (!is_file(__DIR__.'/.htaccess') || is_link($path)) return null;
+    if ($create && !is_dir($path)) @mkdir($path,0700);
+    $resolved=realpath($path);
+    return $resolved===__DIR__.DIRECTORY_SEPARATOR.'knowledge-media' && is_dir($resolved)?$resolved:null;
+}
+
 function anemiaKnowledgeVideoStorageKey(PDO $db): string
 {
     return (string)($db->query('SELECT storage_key FROM anemia_knowledge_video_storage WHERE id=1')->fetchColumn() ?: 'default');
@@ -47,8 +56,8 @@ function anemiaKnowledgeVideoStorageKey(PDO $db): string
 function anemiaKnowledgeVideoSaveStorage(PDO $db,mixed $key): void
 {
     $roots=anemiaKnowledgeVideoRoots();
-    if (!is_string($key) || !isset($roots[$key])) throw new DomainException('กรุณาเลือกพื้นที่ที่โฮสต์อนุญาต');
-    $dir=anemiaKnowledgeVideoRoot($roots[$key],$key==='default');
+    if (!is_string($key) || !in_array($key,['inside','default'],true)) throw new DomainException('กรุณาเลือกตำแหน่งจัดเก็บวิดีโอ');
+    $dir=anemiaKnowledgeVideoDirectory($key,$roots[$key],true);
     if ($dir===null || !is_writable($dir)) throw new DomainException('พื้นที่จัดเก็บนี้ยังไม่พร้อมเขียนไฟล์');
     $db->prepare('INSERT INTO anemia_knowledge_video_storage(id,storage_key) VALUES (1,?) ON DUPLICATE KEY UPDATE storage_key=VALUES(storage_key)')->execute([$key]);
 }
@@ -63,7 +72,7 @@ function anemiaKnowledgeVideoPath(string $reference,?PDO $db=null,bool $write=fa
     $keys=$write?[$key]:array_unique([$key,...array_keys($roots)]);
     foreach ($keys as $candidate) {
         if (!isset($roots[$candidate])) continue;
-        $dir=anemiaKnowledgeVideoRoot($roots[$candidate],$write && $candidate==='default');
+        $dir=anemiaKnowledgeVideoDirectory($candidate,$roots[$candidate],$write);
         if ($dir===null) continue;
         $path=$dir.DIRECTORY_SEPARATOR.$matches[1].'.mp4';
         if ($write ? is_writable($dir) : (is_file($path) && !is_link($path))) return $path;

@@ -189,6 +189,11 @@ try {
     $sampleSetting = $db->query("SELECT enabled,changed_by,changed_at FROM anemia_host_setting WHERE setting_key='staff_sample'")->fetch(PDO::FETCH_ASSOC);
     $sampleEnabled = (int)($sampleSetting['enabled'] ?? 0) === 1;
     if ($view === 'sample-settings') {
+        require_once __DIR__.'/_private/voice-coach.php';
+        anemiaEnsureVoiceCoach($db);
+        $videoStorageInside = anemiaKnowledgeVideoStorageKey($db)==='inside';
+        $videoStorageNotice = $_SESSION['video_storage_notice'] ?? '';
+        unset($_SESSION['video_storage_notice']);
         $demoReportCount = (int)$db->query('SELECT COUNT(*) FROM anemia_demo_report')->fetchColumn();
         $demoQueueCount = (int)$db->query('SELECT COUNT(*) FROM anemia_contact_demo_queue')->fetchColumn();
     }
@@ -226,17 +231,6 @@ try {
             }
             if (!is_string($_POST['csrf']??null) || !hash_equals($token,$_POST['csrf'])) { http_response_code(403); exit('คำขอหมดอายุ'); }
             $action=$_POST['voice_action']??'';
-            if ($action==='video-storage' && isset(anemiaVoiceArticles()[$slot])) {
-                usageAuditEnsure($db);
-                try {
-                    anemiaKnowledgeVideoSaveStorage($db,$_POST['storage_key']??null);
-                    usageAuditWrite($db,$identity,'data-change','voice-video-storage');
-                    $_SESSION['voice_notice']='บันทึกพื้นที่เก็บวิดีโอแล้ว';
-                } catch (DomainException $error) {
-                    $_SESSION['voice_notice']=$error->getMessage();
-                }
-                header('Location: dashboard.php?view=voice-coach&slot='.$slot,true,303); exit;
-            }
             if (!in_array($action,['save','publish'],true)) { http_response_code(400); exit; }
             usageAuditEnsure($db);
             $input=$_POST;
@@ -572,6 +566,18 @@ try {
             $enabled = $_POST['sample_enabled'] ?? null;
             $allRegions = isset($_POST['sample_all_regions']) ? '1' : '0';
             if (!$isAdmin || !is_string($_POST['csrf'] ?? null) || !hash_equals($token,$_POST['csrf'])) { http_response_code(403); exit('คำขอหมดอายุ กรุณาเปิดหน้าใหม่'); }
+            if (($_POST['settings_action'] ?? '')==='video-storage') {
+                usageAuditEnsure($db);
+                try {
+                    anemiaKnowledgeVideoSaveStorage($db,$_POST['storage_key']??null);
+                    usageAuditWrite($db,$identity,'data-change','voice-video-storage');
+                    $_SESSION['video_storage_notice']='บันทึกตำแหน่งเก็บวิดีโอแล้ว';
+                } catch (DomainException $error) {
+                    $_SESSION['video_storage_notice']=$error->getMessage();
+                }
+                header('Location: dashboard.php?view=sample-settings#video-storage',true,303);
+                exit;
+            }
             $demoAction = $_POST['demo_action'] ?? '';
             if ($demoAction === 'generate' || $demoAction === 'clear') {
                 if ($demoAction === 'clear' && ($_POST['confirm_clear'] ?? '') !== '1') { http_response_code(400); exit('กรุณายืนยันการล้างข้อมูลจำลอง'); }
@@ -1602,6 +1608,22 @@ function workspaceInfo(string $page, ?array $release = null): void
   ?>
   <?php elseif ($view === 'sample-settings'): ?>
   <div class="sample-settings-layout">
+   <section class="card admin-report sample-setting-card" id="video-storage">
+    <div class="sample-section-heading">
+     <span class="iconbox"><?= workspaceIcon('file') ?></span>
+     <div><h2>ที่เก็บวิดีโอคลังความรู้</h2><p>ระบบสร้างโฟลเดอร์ให้เมื่อบันทึกการตั้งค่า วิดีโอเดิมยังเปิดจากตำแหน่งเดิมได้</p></div>
+    </div>
+    <?php if ($videoStorageNotice!==''): ?><p class="notice" role="status"><?= esc($videoStorageNotice) ?></p><?php endif; ?>
+    <form method="post" class="sample-setting-form">
+     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+     <input type="hidden" name="settings_action" value="video-storage">
+     <label>ตำแหน่งสำหรับไฟล์อัปโหลดใหม่<select name="storage_key">
+      <option value="inside" <?= $videoStorageInside?'selected':'' ?>>เก็บในโปรเจค</option>
+      <option value="default" <?= !$videoStorageInside?'selected':'' ?>>เก็บนอกโปรเจค</option>
+     </select></label>
+     <button class="action primary" type="submit"><?= workspaceIcon('save') ?>บันทึกที่เก็บวิดีโอ</button>
+    </form>
+   </section>
    <section class="card admin-report sample-setting-card">
     <div class="sample-section-heading">
      <span class="iconbox"><?= workspaceIcon('power') ?></span>

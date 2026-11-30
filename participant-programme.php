@@ -44,7 +44,7 @@ $schoolRooms=[];
 $activeRoom=null;
 $weeks=anemiaProgrammeWeeks();
 $readings=anemiaReadingLessons();
-$intro='ลองนึกถึงวันที่เดินขึ้นบันไดแล้วเหนื่อยกว่าปกติ ความเหนื่อยเกิดได้จากหลายสาเหตุ ในเม็ดเลือดแดงมีตัวช่วยพาออกซิเจนชื่อ “ฮีโมโกลบิน” เมื่อมีภาวะโลหิตจาง เลือดจะพาออกซิเจนไปเลี้ยงร่างกายได้น้อยลง บางคนจึงเหนื่อยง่ายขึ้น แบบประเมินใช้คำตอบของคุณมาดูว่าควรไปตรวจเพิ่มเติมไหม หากยังเหนื่อยจนกระทบการเรียนหรืองาน คุณปรึกษาเจ้าหน้าที่ได้แม้คะแนนจะต่ำ';
+$intro=anemiaProgrammeIntro();
 if ($account!==null) {
     try {
         require_once __DIR__.'/_private/database.php';
@@ -113,7 +113,7 @@ if ($ready && $voiceWeek!==null) {
     try {
         require_once __DIR__.'/_private/voice-coach.php';
         anemiaEnsureVoiceCoach($db);
-        $query=$db->prepare("SELECT display_text,audio IS NOT NULL AS has_audio FROM anemia_voice_coach WHERE slot=? AND edition='published'");
+        $query=$db->prepare("SELECT v.display_text,v.audio IS NOT NULL AS has_audio,w.title,w.summary,w.activity FROM anemia_voice_coach v LEFT JOIN anemia_programme_copy w USING(slot,edition) WHERE v.slot=? AND v.edition='published'");
         $query->execute(['week-'.$voiceWeek]);
         $weekVoice=$query->fetch(PDO::FETCH_ASSOC);
     } catch (Throwable $error) {
@@ -191,9 +191,9 @@ if ($ready && $voiceWeek!==null) {
        <div class="programme-progress-line"><span class="programme-lesson-label">ทบทวน · สัปดาห์ที่ <?= $review ?></span>
         <a href="<?= programmeEscape($programmeUrl) ?>#programme-next">กลับไปทำต่อ</a>
        </div>
-       <h2 id="programme-next"><?= programmeEscape($weeks[$review][0]) ?></h2>
-       <p><?= programmeEscape($review===1?$intro:$readings[$review][0]) ?></p>
-       <p><strong>ลองทำ</strong> · <?= programmeEscape($weeks[$review][1]) ?></p>
+       <h2 id="programme-next"><?= programmeEscape($weekVoice['title']??$weeks[$review][0]) ?></h2>
+       <p><?= programmeEscape($weekVoice['summary']??($review===1?$intro:$readings[$review][0])) ?></p>
+       <p><strong>ลองทำ</strong> · <?= programmeEscape($weekVoice['activity']??$weeks[$review][1]) ?></p>
        <?php require __DIR__.'/_private/programme-voice-view.php'; ?>
       </section>
     <?php elseif ($phase!==null): ?>
@@ -219,7 +219,7 @@ if ($ready && $voiceWeek!==null) {
     <?php elseif ($next!==null): ?>
       <section class="programme-card<?= $next===1?' programme-lesson':'' ?>" aria-labelledby="programme-next">
         <?php if ($next===1): ?><span class="programme-lesson-label">สัปดาห์ที่ 1 · คลิป 4 นาที</span><?php endif; ?>
-        <h2 id="programme-next"><?= $next===1?'':'สัปดาห์ที่ '.$next.' · ' ?><?= programmeEscape($weeks[$next][0]) ?></h2>
+        <h2 id="programme-next"><?= $next===1?'':'สัปดาห์ที่ '.$next.' · ' ?><?= programmeEscape($weekVoice['title']??$weeks[$next][0]) ?></h2>
 
         <?php if ($next===1): ?>
          <div class="programme-media">
@@ -232,12 +232,12 @@ if ($ready && $voiceWeek!==null) {
          <progress class="programme-watch" data-lesson-watch max="100" value="0" aria-label="สัดส่วนวิดีโอที่ดูแล้ว" hidden></progress>
          <p data-lesson-progress role="status" class="programme-video-status">กดเล่นเพื่อเริ่มดูคลิป หรืออ่านสรุปด้านล่าง</p>
          <details class="programme-reading" data-lesson-reading><summary>อ่านสรุปบทเรียน</summary>
-          <p><?= programmeEscape($intro) ?></p>
+          <p><?= programmeEscape($weekVoice['summary']??$intro) ?></p>
           <a class="programme-resource" href="index.html?view=learn" target="_blank" rel="noopener">อ่านต่อในคลังความรู้</a>
           <button class="action" type="button" data-lesson-read hidden>อ่านสรุปแล้ว</button>
          </details>
         <?php else: [$reading,$prompt,$right,$wrong,$explanation]=$readings[$next]; ?>
-         <details class="programme-reading"><summary>อ่านบทเรียนและแหล่งข้อมูล</summary><p><?= programmeEscape($reading) ?></p>
+         <details class="programme-reading"><summary>อ่านบทเรียนและแหล่งข้อมูล</summary><p><?= programmeEscape($weekVoice['summary']??$reading) ?></p>
          <?php if (in_array($next,[3,4],true)): ?><a class="programme-resource" href="https://www.fda.gov/food/nutrition-facts-label/serving-size-nutrition-facts-label">ดูตัวอย่างการอ่านฉลากจาก FDA (ภาษาอังกฤษ)</a>
          <?php elseif ($next===2): ?><a class="programme-resource" href="https://medlineplus.gov/evaluatinghealthinformation.html">อ่านวิธีเช็กข้อมูลสุขภาพ (ภาษาอังกฤษ)</a>
          <?php elseif (in_array($next,[5,7],true)): ?><a class="programme-resource" href="https://medlineplus.gov/talkingwithyourdoctor.html">อ่านวิธีเตรียมคำถามก่อนไปพบแพทย์ (ภาษาอังกฤษ)</a>
@@ -245,7 +245,7 @@ if ($ready && $voiceWeek!==null) {
          <?php elseif (in_array($next,[4,9,10],true)): ?><a class="programme-resource" href="https://ods.od.nih.gov/factsheets/Iron-Consumer/">อ่านเพิ่มเติมเรื่องธาตุเหล็กจาก NIH (ภาษาอังกฤษ)</a><?php endif; ?>
          <?php if ($weeks[$next][2]!==''): ?><a class="programme-resource" href="<?= programmeEscape($weeks[$next][2]) ?>" target="_blank" rel="noopener">เปิดหน้าที่ใช้ทำกิจกรรม (แท็บใหม่)</a><?php endif; ?></details><?php endif; ?>
         <?php require __DIR__.'/_private/programme-voice-view.php'; ?>
-        <p><strong>ลองทำ</strong> · <?= programmeEscape($weeks[$next][1]) ?></p>
+        <p><strong>ลองทำ</strong> · <?= programmeEscape($weekVoice['activity']??$weeks[$next][1]) ?></p>
         <form method="post" action="<?= programmeEscape($programmeUrl) ?>#programme-next">
           <?php programmeFormFields($csrf,'week',$programmeVersion); ?>
           <input type="hidden" name="week" value="<?= $next ?>">

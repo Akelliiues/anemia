@@ -40,9 +40,16 @@ function anemiaVoiceExamples(): array
         +array_map(static fn(array $week): string=>$week[1],anemiaVoiceProgrammeSlots());
 }
 
+function anemiaVoiceProgrammeDefaults(string $slot): array
+{
+    $week=(int)substr($slot,5);
+    [$title,$activity]=anemiaProgrammeWeeks()[$week];
+    return ['title'=>$title,'summary'=>$week===1?anemiaProgrammeIntro():anemiaReadingLessons()[$week][0],'activity'=>$activity];
+}
+
 function anemiaEnsureVoiceCoach(PDO $db): void
 {
-    if ($db->query('SELECT version FROM anemia_schema WHERE version=36')->fetchColumn()) return;
+    if ($db->query('SELECT version FROM anemia_schema WHERE version=37')->fetchColumn()) return;
     $db->exec("CREATE TABLE IF NOT EXISTS anemia_voice_coach (
         slot VARCHAR(12) CHARACTER SET ascii NOT NULL,
         edition ENUM('draft','published') NOT NULL,
@@ -64,6 +71,13 @@ function anemiaEnsureVoiceCoach(PDO $db): void
         id TINYINT UNSIGNED PRIMARY KEY, storage_key VARCHAR(32) CHARACTER SET ascii NOT NULL
     ) ENGINE=InnoDB");
     $db->exec('INSERT IGNORE INTO anemia_schema(version) VALUES (36)');
+    $db->exec("CREATE TABLE IF NOT EXISTS anemia_programme_copy (
+        slot VARCHAR(12) CHARACTER SET ascii NOT NULL,
+        edition ENUM('draft','published') NOT NULL,
+        title VARCHAR(160) NOT NULL, summary TEXT NOT NULL, activity TEXT NOT NULL,
+        PRIMARY KEY(slot,edition)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec('INSERT IGNORE INTO anemia_schema(version) VALUES (37)');
 }
 
 function anemiaVoiceSave(PDO $db,string $slot,array $input,array $file,string $actor): void
@@ -91,6 +105,19 @@ function anemiaVoiceSave(PDO $db,string $slot,array $input,array $file,string $a
         $query->bindValue(1,$bytes,$bytes===null?PDO::PARAM_NULL:PDO::PARAM_LOB);
         $query->bindValue(2,$slot);
         $query->execute();
+    }
+    if (isset(anemiaVoiceProgrammeSlots()[$slot])) {
+        $copy=[];
+        foreach (['title'=>160,'summary'=>3000,'activity'=>1500] as $field=>$limit) {
+            $value=$input['programme_'.$field]??null;
+            if (!is_string($value) || !preg_match('/^.{1,'.$limit.'}$/usD',trim($value))) {
+                throw new DomainException('กรุณากรอกหัวข้อ สรุปบทเรียน และข้อความลองทำตามความยาวที่กำหนด');
+            }
+            $copy[]=trim($value);
+        }
+        $db->prepare("INSERT INTO anemia_programme_copy(slot,edition,title,summary,activity) VALUES (?,'draft',?,?,?)
+            ON DUPLICATE KEY UPDATE title=VALUES(title),summary=VALUES(summary),activity=VALUES(activity)")
+            ->execute([$slot,...$copy]);
     }
     if (isset(anemiaVoiceArticles()[$slot]) && array_key_exists('video_url',$input)) {
         $mode=$input['video_source']??'link';
@@ -141,6 +168,12 @@ function anemiaVoicePublish(PDO $db,string $slot,string $actor): void
         SELECT slot,'published',video_url,video_position,audio_position FROM anemia_knowledge_media WHERE slot=? AND edition='draft'
         ON DUPLICATE KEY UPDATE video_url=VALUES(video_url),video_position=VALUES(video_position),audio_position=VALUES(audio_position)")
         ->execute([$slot]);
+    if (isset(anemiaVoiceProgrammeSlots()[$slot])) {
+        $db->prepare("INSERT INTO anemia_programme_copy(slot,edition,title,summary,activity)
+            SELECT slot,'published',title,summary,activity FROM anemia_programme_copy WHERE slot=? AND edition='draft'
+            ON DUPLICATE KEY UPDATE title=VALUES(title),summary=VALUES(summary),activity=VALUES(activity)")
+            ->execute([$slot]);
+    }
 }
 
 function anemiaVoiceStream(PDO $db,string $slot,string $edition): never

@@ -1,6 +1,6 @@
 <?php
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
-$query=$db->prepare('SELECT v.edition,v.display_text,v.audio IS NOT NULL AS has_audio,v.updated_by,v.updated_at,m.video_url,m.video_position,m.audio_position FROM anemia_voice_coach v LEFT JOIN anemia_knowledge_media m ON m.slot=v.slot AND m.edition=v.edition WHERE v.slot=?');
+$query=$db->prepare('SELECT v.edition,v.display_text,v.audio IS NOT NULL AS has_audio,v.updated_by,v.updated_at,m.video_url,m.video_position,m.audio_position,w.title,w.summary,w.activity FROM anemia_voice_coach v LEFT JOIN anemia_knowledge_media m ON m.slot=v.slot AND m.edition=v.edition LEFT JOIN anemia_programme_copy w ON w.slot=v.slot AND w.edition=v.edition WHERE v.slot=?');
 $query->execute([$slot]);
 $editions=array_column($query->fetchAll(PDO::FETCH_ASSOC),null,'edition');
 $draft=$editions['draft']??null;
@@ -10,6 +10,10 @@ $articles=anemiaVoiceArticles();
 $slots=anemiaVoiceSlots();
 $programmeSlots=anemiaVoiceProgrammeSlots();
 $group=$slot==='home'?'home':(isset($articles[$slot])?'knowledge':(isset($programmeSlots[$slot])?'programme':'results'));
+if ($group==='programme') {
+    $programmeCopy=anemiaVoiceProgrammeDefaults($slot);
+    $programmeFields=['title'=>'หัวข้อบทเรียน','summary'=>'สรุปบทเรียน','activity'=>'ลองทำ'];
+}
 $mediaPositions=['start'=>'ก่อนเนื้อหา','middle'=>'ระหว่างเนื้อหากับข้อแนะนำ','end'=>'ท้ายบทความ'];
 $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'มีบางเรื่องให้ดูเพิ่ม','high'=>'แนะนำให้ตรวจเพิ่ม','unknown'=>'ข้อมูลยังไม่พอสรุป'];
 ?>
@@ -56,7 +60,19 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
    <h2><?= workspaceIcon('edit') ?> ฉบับร่าง</h2>
    <form method="post" enctype="multipart/form-data" class="network-form">
     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-    <label>ข้อความที่แสดง<textarea name="display_text" rows="5" maxlength="1500" required><?= esc($draft['display_text']??$published['display_text']??$example) ?></textarea></label>
+    <?php if ($group==='programme'): ?>
+     <?php foreach ($programmeFields as $field=>$label):
+      $value=$draft[$field]??$published[$field]??$programmeCopy[$field]; ?>
+      <label><?= esc($label) ?>
+       <?php if ($field==='title'): ?>
+        <input name="programme_title" value="<?= esc($value) ?>" maxlength="160" required>
+       <?php else: ?>
+        <textarea name="programme_<?= esc($field) ?>" rows="<?= $field==='summary'?5:2 ?>" maxlength="<?= $field==='summary'?3000:1500 ?>" required><?= esc($value) ?></textarea>
+       <?php endif; ?>
+      </label>
+     <?php endforeach; ?>
+    <?php endif; ?>
+    <label><?= $group==='programme'?'ข้อความประกอบ Voice Coach':'ข้อความที่แสดง' ?><textarea name="display_text" rows="5" maxlength="1500" required><?= esc($draft['display_text']??$published['display_text']??$example) ?></textarea></label>
     <label>ไฟล์เสียง MP3 (ไม่เกิน 2 MB)<input type="file" name="audio" accept="audio/mpeg,.mp3"></label>
     <?php if (!empty($draft['has_audio'])): ?>
      <audio controls preload="none" src="dashboard.php?view=voice-coach&amp;slot=<?= esc($slot) ?>&amp;draft_audio=1" aria-label="ฟังไฟล์ฉบับร่าง"></audio>
@@ -115,6 +131,23 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
   </section>
   <section>
    <h2><?= workspaceIcon('ready') ?> ฉบับเผยแพร่</h2>
+   <?php if ($group==='programme'): ?>
+    <?php if ($draft): ?>
+     <details class="notice">
+      <summary>ดูตัวอย่างฉบับร่างที่บันทึกแล้ว</summary>
+      <h3><?= esc($draft['title']??$programmeCopy['title']) ?></h3>
+      <p class="voice-coach-copy"><?= esc($draft['summary']??$programmeCopy['summary']) ?></p>
+      <p><strong>ลองทำ</strong> · <?= esc($draft['activity']??$programmeCopy['activity']) ?></p>
+      <h3>Voice Coach ประจำสัปดาห์</h3>
+      <p class="voice-coach-copy"><?= esc($draft['display_text']) ?></p>
+     </details>
+    <?php endif; ?>
+    <p class="notice">ตัวอย่างเนื้อหาที่แสดงบนหน้าบ้าน</p>
+    <h3><?= esc($published['title']??$programmeCopy['title']) ?></h3>
+    <p class="voice-coach-copy"><?= esc($published['summary']??$programmeCopy['summary']) ?></p>
+    <p><strong>ลองทำ</strong> · <?= esc($published['activity']??$programmeCopy['activity']) ?></p>
+    <?php if ($published): ?><h3>Voice Coach ประจำสัปดาห์</h3><?php endif; ?>
+   <?php endif; ?>
    <?php if ($published): ?>
     <p class="voice-coach-copy"><?= esc($published['display_text']) ?></p>
     <?php if ($published['has_audio']): ?><audio controls preload="none" src="voice-coach.php?audio=<?= esc($slot) ?>" aria-label="ฟังเสียงที่เผยแพร่"></audio>

@@ -29,6 +29,11 @@ function anemiaEnsureParticipantProgramme(PDO $db): void
 }
 
 // Keep published question IDs and activities stable within a version.
+function anemiaProgrammeIntro(): string
+{
+    return 'ลองนึกถึงวันที่เดินขึ้นบันไดแล้วเหนื่อยกว่าปกติ ความเหนื่อยเกิดได้จากหลายสาเหตุ ในเม็ดเลือดแดงมีตัวช่วยพาออกซิเจนชื่อ “ฮีโมโกลบิน” เมื่อมีภาวะโลหิตจาง เลือดจะพาออกซิเจนไปเลี้ยงร่างกายได้น้อยลง บางคนจึงเหนื่อยง่ายขึ้น แบบประเมินใช้คำตอบของคุณมาดูว่าควรไปตรวจเพิ่มเติมไหม หากยังเหนื่อยจนกระทบการเรียนหรืองาน คุณปรึกษาเจ้าหน้าที่ได้แม้คะแนนจะต่ำ';
+}
+
 function anemiaProgrammeWeeks(): array
 {
     return [

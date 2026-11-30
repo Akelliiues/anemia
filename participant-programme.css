@@ -57,7 +57,7 @@
 .programme-step.is-done {color:var(--violet);background:var(--soft-active);}
 .programme-step.is-current {background:var(--soft-accent,#5636a5);color:white;border-color:transparent;}
 .programme-step:focus-visible,.programme-step[aria-current] {outline:2px solid var(--violet);outline-offset:1px;}
-.programme-step .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+.programme-resume {display:inline-block;margin:.3rem .65rem .15rem 0;color:var(--violet);font-weight:700;}
 .programme-card audio {display:block;width:100%;max-width:30rem;}
 .programme-card #programme-next {scroll-margin-top:1rem;}
 .programme-lesson {background:linear-gradient(145deg,var(--soft-active,#eee8fc),var(--soft-surface,#fff) 20rem);}

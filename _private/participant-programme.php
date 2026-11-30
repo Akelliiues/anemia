@@ -210,8 +210,8 @@ function anemiaSaveProgrammeAction(PDO $db,string $account,int $epoch,array $inp
         $next=anemiaProgrammeNextWeek($completed);
         if ($action==='week') {
             $week=filter_var($input['week']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>count(anemiaProgrammeWeeks())]]);
-            if ($week===false || !isset($assessments['before']) || ($week!==$next && !in_array($week,$completed,true))) {
-                throw new DomainException('กรุณาทำแบบประเมินก่อนเริ่มและทำกิจกรรมตามลำดับสัปดาห์');
+            if ($week===false || !isset($assessments['before'])) {
+                throw new DomainException('กรุณาเลือกสัปดาห์ที่ถูกต้องและทำแบบประเมินก่อนเริ่ม');
             }
             if (!in_array($week,$completed,true)) {
                 if ($week===1) {

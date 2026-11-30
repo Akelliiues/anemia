@@ -29,7 +29,7 @@ function programmeIllustration(int $week): void
     <?php
 }
 
-function programmeReviewCard(int $review,?array $weekVoice,string $weekVideo,string $videoPosition,string $audioPosition,?string $backUrl=null,?string $audioUrl=null): void
+function programmeReviewCard(int $review,?array $weekVoice,string $weekVideo,string $videoPosition,string $audioPosition,?string $backUrl=null,?string $audioUrl=null,string $badge='ทบทวน',string $backLabel='กลับไปทำต่อ'): void
 {
     $voiceWeek=$review;
     [$title,$activity]=anemiaProgrammeWeeks()[$review];
@@ -38,9 +38,9 @@ function programmeReviewCard(int $review,?array $weekVoice,string $weekVideo,str
     <section class="programme-card" <?php if ($backUrl!==null): ?>aria-labelledby="programme-next"<?php endif; ?>>
      <div class="programme-lesson-heading">
       <div>
-       <span class="programme-lesson-label">ทบทวน · สัปดาห์ที่ <?= $review ?></span>
+       <span class="programme-lesson-label"><?= programmeEscape($badge) ?> · สัปดาห์ที่ <?= $review ?></span>
        <h2 <?= $backUrl!==null?'id="programme-next"':'' ?>><?= programmeEscape($weekVoice['title']??$title) ?></h2>
-       <?php if ($backUrl!==null): ?><a href="<?= programmeEscape($backUrl) ?>">กลับไปทำต่อ</a><?php endif; ?>
+       <?php if ($backUrl!==null): ?><a href="<?= programmeEscape($backUrl) ?>"><?= programmeEscape($backLabel) ?></a><?php endif; ?>
       </div>
       <?php programmeIllustration($review); ?>
      </div>

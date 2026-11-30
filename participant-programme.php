@@ -81,6 +81,9 @@ if ($account!==null) {
             anemiaSaveProgrammeAction($db,$account,$epoch,$_POST,$programmeVersion);
             $savedWeek=$_POST['action']==='week'?(int)$_POST['week']:0;
             $_SESSION['programme_saved']=$readings[$savedWeek][4]??true;
+            if ($savedWeek>0 && ($_SESSION['programme_resume'][$account][$programmeVersion]??null)===$savedWeek) {
+                unset($_SESSION['programme_resume'][$account][$programmeVersion]);
+            }
             header('Location: '.$programmeUrl.'#programme-next',true,303);
             exit;
         }
@@ -100,17 +103,30 @@ if ($account!==null) {
     http_response_code(401);
     $notice='เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบใหม่';
 }
-$next=anemiaProgrammeNextWeek($completed);
-$phase=!isset($assessments['before'])?'before':($next===null && !isset($assessments['after'])?'after':null);
-$requestedWeek=filter_input(INPUT_GET,'review',FILTER_VALIDATE_INT);
-$review=$ready && in_array($requestedWeek,$completed,true)?$requestedWeek:null;
-$voiceWeek=$review??($phase===null?$next:null);
+$firstRemaining=anemiaProgrammeNextWeek($completed);
+$phase=!isset($assessments['before'])?'before':($firstRemaining===null && !isset($assessments['after'])?'after':null);
+$requestedWeek=filter_input(INPUT_GET,'week',FILTER_VALIDATE_INT);
+if ($requestedWeek===null) $requestedWeek=filter_input(INPUT_GET,'review',FILTER_VALIDATE_INT);
+$requestedWeek=isset($weeks[$requestedWeek])?$requestedWeek:null;
+$weekLink=static fn(int $week): string=>$programmeUrl.(str_contains($programmeUrl,'?')?'&':'?').'week='.$week.'#programme-next';
+$resume=$_SESSION['programme_resume'][$account??''][$programmeVersion]??null;
+if (!isset($weeks[$resume]) || in_array($resume,$completed,true)) $resume=$firstRemaining;
+$review=$requestedWeek!==null && (!$ready || $phase==='before' || in_array($requestedWeek,$completed,true))?$requestedWeek:null;
+$next=$ready && $phase===null && $review===null?($requestedWeek??$resume):null;
+if ($next!==null && $_SERVER['REQUEST_METHOD']==='GET') $_SESSION['programme_resume'][$account][$programmeVersion]=$next;
+$voiceWeek=$review??$next;
 $weekVoice=null;
 $weekVideo='';
 $videoPosition=$voiceWeek===1?'start':'middle';
 $audioPosition='middle';
-if ($ready && $voiceWeek!==null) {
+if ($voiceWeek!==null && ($ready || $account===null)) {
     try {
+        if ($db===null) {
+            require_once __DIR__.'/_private/database.php';
+            $config=require __DIR__.'/_private/config.php';
+            $db=anemiaDatabase($config);
+            initializeAnemia($db,$config);
+        }
         require_once __DIR__.'/_private/voice-coach.php';
         anemiaEnsureVoiceCoach($db);
         $query=$db->prepare("SELECT v.display_text,v.audio IS NOT NULL AS has_audio,w.title,w.summary,w.activity,m.video_url,m.video_position,m.audio_position FROM anemia_voice_coach v LEFT JOIN anemia_programme_copy w ON w.slot=v.slot AND w.edition=v.edition LEFT JOIN anemia_knowledge_media m ON m.slot=v.slot AND m.edition=v.edition WHERE v.slot=? AND v.edition='published'");
@@ -135,7 +151,7 @@ if ($ready && $voiceWeek!==null) {
 <script src="theme.js?v=5"></script>
 <link rel="stylesheet" href="style.css?v=portal-ui-v136">
 <script defer src="installed-update.js"></script><script defer src="public-navigation.js?v=3"></script>
-<link rel="stylesheet" href="participant-programme.css?v=10">
+<link rel="stylesheet" href="participant-programme.css?v=12">
 <script defer src="participant-programme.js?v=4"></script>
 </head>
 <body class="participant-profile-page programme-page">
@@ -145,7 +161,7 @@ if ($ready && $voiceWeek!==null) {
   <header class="programme-heading">
     <div class="programme-orbits" aria-hidden="true"><i></i><i></i><i></i></div>
     <h1 class="title">กิจกรรมเรียนรู้ 12 สัปดาห์</h1>
-    <p>เรียนตามลำดับสัปดาห์ ในเวลาที่คุณสะดวก</p>
+    <p>เลือกเรียนสัปดาห์ไหนก่อนก็ได้ ในเวลาที่คุณสะดวก</p>
     <p class="programme-draft"><strong>ฉบับทดลอง</strong> กิจกรรมและแบบประเมินนี้จัดทำเพื่อทดลองระบบ อยู่ระหว่างรอเครื่องมือที่โครงการอนุมัติ คะแนนใช้ทบทวนความรู้และไม่ใช้วินิจฉัยภาวะโลหิตจาง</p>
   </header>
   <?php if ($schoolRooms): ?>
@@ -161,38 +177,39 @@ if ($ready && $voiceWeek!==null) {
   <?php endif; ?>
   <?php if ($notice!==''): ?><p class="programme-notice" role="<?= $success?'status':'alert' ?>"><?= programmeEscape($notice) ?></p><?php endif; ?>
   <?php if ($account===null): ?>
-    <section class="programme-card" aria-labelledby="programme-next">
-      <h2 id="programme-next">เริ่มกิจกรรม</h2>
+    <section class="programme-card" aria-labelledby="programme-sign-in">
+      <h2 id="programme-sign-in">เริ่มกิจกรรม</h2>
       <p>เข้าสู่ระบบเพื่อบันทึกความคืบหน้าไว้ในบัญชีของคุณ</p>
       <a class="action primary" href="participant-account.php?return=programme">เข้าสู่ระบบหรือสมัครบัญชี</a>
     </section>
-  <?php elseif ($ready): ?>
+  <?php endif; ?>
+  <?php if ($ready || $account===null): ?>
     <section class="programme-card programme-navigation" aria-labelledby="programme-progress-label">
       <div class="programme-progress-line">
        <h2 id="programme-progress-label">ความคืบหน้าของฉัน</h2>
-       <strong><?= count($completed) ?> / <?= count($weeks) ?> สัปดาห์</strong>
+       <strong>ผ่านแล้ว <?= count($completed) ?> / <?= count($weeks) ?> · เหลือ <?= count($weeks)-count($completed) ?> สัปดาห์</strong>
       </div>
       <progress value="<?= count($completed) ?>" max="<?= count($weeks) ?>" aria-labelledby="programme-progress-label"></progress>
       <nav class="programme-step-list" aria-label="เลือกสัปดาห์">
        <?php foreach ($weeks as $week=>[$title]):
         $done=in_array($week,$completed,true);
-        $current=$phase===null && $week===$next;
-        $selected=$week===($review??($phase===null?$next:null));
-        $label='สัปดาห์ที่ '.$week.' · '.$title.' · '.($done?'ทำแล้ว':($current?'ทำต่อ':'ยังไม่เปิด'));
-        $href=$current?($review?$programmeUrl.'#programme-next':'#programme-next'):$programmeUrl.(str_contains($programmeUrl,'?')?'&':'?').'review='.$week.'#programme-next';
+        $selected=$week===$voiceWeek;
+        $label='สัปดาห์ที่ '.$week.' · '.$title.' · '.($done?'ผ่านแล้ว':'ยังไม่ผ่าน').($selected?' · กำลังดู':'');
        ?>
-        <?php if ($done || $current): ?>
-         <a class="programme-step <?= $done?'is-done':'is-current' ?>" href="<?= programmeEscape($href) ?>" <?= $selected?'aria-current="step"':'' ?> aria-label="<?= programmeEscape($label) ?>" title="<?= programmeEscape($label) ?>"><?= $week ?> <?= workspaceIcon($done?'check':'play') ?></a>
-        <?php else: ?>
-         <span class="programme-step is-locked" title="<?= programmeEscape($label) ?>"><span class="sr-only"><?= programmeEscape($label) ?></span><span aria-hidden="true"><?= $week ?> <?= workspaceIcon('lock') ?></span></span>
-        <?php endif; ?>
+        <a class="programme-step<?= $done?' is-done':'' ?><?= $selected?' is-current':'' ?>" href="<?= programmeEscape($weekLink($week)) ?>" <?= $selected?'aria-current="step"':'' ?> aria-label="<?= programmeEscape($label) ?>" title="<?= programmeEscape($label) ?>"><?= $week ?> <?= workspaceIcon($done?'check':'play') ?></a>
        <?php endforeach; ?>
       </nav>
+      <?php if ($ready && $phase===null && $resume!==null): ?><a class="programme-resume" href="<?= programmeEscape($weekLink($resume)) ?>">ทำต่อสัปดาห์ที่ <?= $resume ?></a><?php endif; ?>
       <?php if ($activeRoom && str_starts_with($programmeVersion,'school-')): ?><small>รับ 1 แต้มเมื่อผ่านแต่ละสัปดาห์ครั้งแรก</small><?php endif; ?>
     </section>
     <?php if ($review!==null): ?>
-      <?php programmeReviewCard($review,$weekVoice?:null,$weekVideo,$videoPosition,$audioPosition,$programmeUrl.'#programme-next'); ?>
-    <?php elseif ($phase!==null): ?>
+      <?php
+       $completedReview=in_array($review,$completed,true);
+       $backUrl=$account===null?'participant-account.php?return=programme':$programmeUrl.'#programme-next';
+       $backLabel=$account===null?'เข้าสู่ระบบเพื่อบันทึกผล':($phase==='before'?'ทำแบบประเมินก่อนเริ่ม':'กลับไปทำต่อ');
+       programmeReviewCard($review,$weekVoice?:null,$weekVideo,$videoPosition,$audioPosition,$backUrl,null,$completedReview?'ทบทวน':'ดูบทเรียน',$backLabel);
+      ?>
+    <?php elseif ($ready && $phase!==null): ?>
       <section class="programme-card" aria-labelledby="programme-next">
         <h2 id="programme-next"><?= $phase==='before'?'แบบประเมินก่อนเริ่ม':'แบบประเมินหลังจบ' ?></h2>
         <p>เลือกคำตอบหนึ่งข้อในแต่ละคำถาม ระบบจะแสดงคะแนนทั้งสองครั้งหลังส่งแบบประเมินหลังจบ</p>
@@ -241,7 +258,7 @@ if ($ready && $voiceWeek!==null) {
         <?php $mediaPosition='middle'; require __DIR__.'/_private/programme-voice-view.php'; ?>
         <p><strong>ลองทำ</strong> · <?= programmeEscape($weekVoice['activity']??$weeks[$next][1]) ?></p>
         <?php $mediaPosition='end'; require __DIR__.'/_private/programme-voice-view.php'; ?>
-        <form method="post" action="<?= programmeEscape($programmeUrl) ?>#programme-next">
+        <form method="post" action="<?= programmeEscape($weekLink($next)) ?>">
           <?php programmeFormFields($csrf,'week',$programmeVersion); ?>
           <input type="hidden" name="week" value="<?= $next ?>">
           <?php if ($next===1): ?>
@@ -263,10 +280,10 @@ if ($ready && $voiceWeek!==null) {
              <label><input required type="radio" name="reading_answer" value="<?= programmeEscape($value) ?>"> <?= programmeEscape($label) ?></label>
            <?php endforeach; ?></fieldset>
           <?php endif; ?>
-          <button class="action primary" type="submit"><?= $next===1?'บันทึกและไปสัปดาห์ถัดไป':'บันทึกว่าทำกิจกรรมแล้ว' ?></button>
+          <button class="action primary" type="submit">บันทึกว่าทำกิจกรรมแล้ว</button>
         </form>
       </section>
-    <?php else:
+    <?php elseif ($ready):
         $before=(int)$assessments['before']['score'];
         $after=(int)$assessments['after']['score'];
         $change=$after-$before; ?>

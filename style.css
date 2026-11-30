@@ -3162,3 +3162,6 @@ body:has(> .portal-neural-page) {isolation:isolate;}
  .booking-table tbody tr:hover > th {box-shadow:inset 3px 0 var(--violet);}
 }
 @media(prefers-reduced-motion:reduce) {.booking-table tbody :is(th,td) {transition:none;}}
+
+.booking-settings-form > label.booking-settings-date {display:grid;gap:.2rem;}
+.booking-settings-form > label.booking-settings-date select {margin:0;}

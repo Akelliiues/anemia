@@ -7,7 +7,7 @@ if ($ownFacility) {
     $networkScope="(f.code=? OR (f.kind='primary' AND ".anemiaEffectiveHub('f')."=?))";
     $networkParams=[$grant['scope_code'],$grant['scope_code']];
 }
-if ($bookingTab) anemiaEnsureBooking($db);
+if ($bookingTab) { anemiaEnsureBooking($db); anemiaEnsureBookingVisibility($db); }
 $districtFilter=filter_input(INPUT_GET,'district',FILTER_UNSAFE_RAW)??'';
 if (!preg_match('/^\d{4}$/D',$districtFilter)) $districtFilter='';
 $query=$db->prepare("SELECT DISTINCT district FROM anemia_network_facility f WHERE $networkScope ORDER BY district");
@@ -72,15 +72,15 @@ if ($bookingTab?($ownFacility || $provinceFilter!==''):$districtFilter!=='') {
         }
         if ($bookingMatchState==='pending') $where.=" AND f.facility_key=SHA2(CONCAT('hcode-unmatched:',f.code),256)";
         if ($bookingStatus!=='') {
-            $online="((f.kind='hospital' OR ".anemiaEffectiveHub('f')." IS NOT NULL)
+            $online="(v.facility_code IS NULL AND (f.kind='hospital' OR ".anemiaEffectiveHub('f')." IS NOT NULL)
                 AND (COALESCE(b.appointment,0)=1 OR COALESCE(b.callback,0)=1)
                 AND (b.paused_until IS NULL OR b.paused_until<=?))";
             $where.=' AND '.($bookingStatus==='off'?'NOT ':'').$online;
             $params[]=date('Y-m-d');
         }
     }
-    $bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at':'';
-    $bookingJoin=$bookingTab?' LEFT JOIN anemia_network_booking b ON b.facility_code=f.code':'';
+    $bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at,(v.facility_code IS NOT NULL) AS hidden':'';
+    $bookingJoin=$bookingTab?' LEFT JOIN anemia_network_booking b ON b.facility_code=f.code LEFT JOIN anemia_network_hidden_facility v ON v.facility_code=f.code':'';
     $limit=$bookingTab?' LIMIT 51 OFFSET '.(($bookingPage-1)*50):'';
     $query=$db->prepare("SELECT f.code,f.facility_key,f.name,f.kind,f.district,f.hub,f.main_hospital,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
       (SELECT COUNT(*) FROM anemia_contact_queue q WHERE q.facility_key=f.facility_key AND q.state<>'closed') AS open_requests

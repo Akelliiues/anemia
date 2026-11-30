@@ -42,6 +42,7 @@ try {
     $sampleEnabled=$bookingTrial?anemiaBookingTrialEnabled($db):(int)$db->query("SELECT enabled FROM anemia_host_setting WHERE setting_key='staff_sample'")->fetchColumn()===1;
     if (!$sampleEnabled) demoContactReply(503,['error'=>'โฮสต์นี้ปิดโหมดทดสอบแล้ว']);
     if ($bookingTrial) anemiaEnsureBooking($db);
+    if ($bookingTrial) anemiaEnsureBookingVisibility($db);
     if (!$publicDemo) {
         $identity=anemiaStaffIdentity($db,(string)$_SESSION['username']);
         if (($identity['role']??null)!=='account_admin') demoContactReply(403,['error'=>'บัญชีนี้ไม่มีสิทธิ์ทดสอบ OTP']);

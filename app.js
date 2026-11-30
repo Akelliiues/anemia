@@ -690,6 +690,7 @@ function directoryCard({site,km}){
 }
 function selectedFacility(site){
  const flags=bookingFlags(site);
+ if(flags.hidden){renderDirectory();return;}
  const available=flags.appointment||flags.callback||flags.trial;
  main.querySelector('#facility-options')?.remove();
  main.insertAdjacentHTML('beforeend',`<dialog class="signal-dialog facility-options" id="facility-options" aria-labelledby="facility-options-title">
@@ -817,9 +818,10 @@ function renderDirectory(limit=12){
  if(!list||!feedback||!tabs)return;
  tabs.innerHTML=directoryTabs();
  if(!directoryListing)return;
+ if(bookingLoading&&!bookingAvailability){list.replaceChildren();feedback.textContent='กำลังโหลดหน่วยบริการ…';return;}
  const {rows,mode}=directoryListing;
  const bookingOnly=document.querySelector('#facility-booking-only')?.checked;
- let matching=rows.filter(row=>row.site.type===directoryType&&(!bookingOnly||bookingFlags(row.site).appointment));
+ let matching=rows.filter(row=>row.site.type===directoryType&&!bookingFlags(row.site).hidden&&(!bookingOnly||bookingFlags(row.site).appointment));
  if(mode==='nearby'&&!bookingOnly)matching=matching.slice(0,8);
  const name=directoryTypes[directoryType];
  feedback.textContent=bookingOnly&&!bookingAvailability?'ยังตรวจสถานะการรับคำขอไม่ได้':mode==='nearby'

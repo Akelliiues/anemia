@@ -65,6 +65,7 @@ try {
     $db=anemiaDatabase($config);
     initializeAnemia($db,$config);
     anemiaEnsureBooking($db);
+    anemiaEnsureBookingVisibility($db);
     $action=$data['action']??null;
     if ($action==='start') {
         $prefix=$data['prefix']??null; $firstName=$data['firstName']??null; $lastName=$data['lastName']??null;

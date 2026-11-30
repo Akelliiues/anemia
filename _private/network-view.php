@@ -18,6 +18,9 @@ $provinceRows=require __DIR__.'/provinces.php';
 $provinceNames=array_column($provinceRows,1,0);
 $provinceRegions=array_column($provinceRows,2,0);
 $districtNames=anemiaNetworkDistrictNames();
+$facilityDisplayName=static fn(array $facility): string=>$facility['kind']==='primary'
+    ?preg_replace('/^โรงพยาบาลส่งเสริมสุขภาพตำบล\s*/u','รพ.สต. ',$facility['name'])
+    :$facility['name'];
 $districtLabel=static fn(string $code): string=>$districtNames[$code]??('ไม่พบชื่ออำเภอหรือเขต ('.$code.')');
 $provinceCodes=array_unique(array_map(static fn(string $district): string=>substr($district,0,2),$districts));
 $areaProvinces=array_intersect_key($provinceNames,array_fill_keys($provinceCodes,true));
@@ -238,11 +241,11 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
    <button class="action" type="submit"><?= workspaceIcon('save') ?> <?= $districtHospitals?'เปลี่ยนแม่ข่ายเริ่มต้น':'กำหนดแม่ข่ายเริ่มต้น' ?></button>
   </form>
  <?php endif; ?>
- <div class="tablewrap"><table class="admin-table">
+ <div class="tablewrap"><table class="admin-table network-hub-table">
   <thead><tr><th>รพ.สต.</th><th>แม่ข่ายปัจจุบัน</th><th>คำขอที่ยังเปิด</th><th>เปลี่ยนแม่ข่าย</th></tr></thead>
   <tbody>
   <?php foreach ($facilities as $facility): if ($facility['kind']!=='primary') continue; ?>
-   <tr><th scope="row"><?= esc($facility['name']) ?><br><small><?= esc($facility['code']) ?></small></th>
+   <tr><th scope="row"><?= esc($facilityDisplayName($facility)) ?><br><small><?= esc($facility['code']) ?></small></th>
    <td><?= esc($hospitals[$facility['effective_hub']]??'รอตรวจสอบ') ?></td><td><?= (int)$facility['open_requests'] ?></td>
    <td><form method="post" class="contact-queue-state">
     <input type="hidden" name="csrf" value="<?= esc($token) ?>"><input type="hidden" name="network_action" value="link"><input type="hidden" name="facility" value="<?= esc($facility['code']) ?>">

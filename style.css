@@ -3167,3 +3167,7 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .booking-settings-form > label.booking-settings-date select {margin:0;}
 
 .booking-channel {display:block;white-space:nowrap;}
+
+.network-hub-table :is(th,td) {padding:.42rem .5rem;font-size:.92rem;line-height:1.45;vertical-align:middle;}
+.network-hub-table .contact-queue-state {gap:.4rem;}
+.network-hub-table .contact-queue-state :is(select,.action) {min-height:38px;margin:0;padding:.34rem .55rem;}

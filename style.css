@@ -74,6 +74,8 @@
 .result-summary { align-items:flex-start; padding:22px; }
 .result-summary p { margin:0; }
 .result-links { display:flex; flex-wrap:wrap; gap:9px; margin-top:14px; }
+.result-links a.action {border:1px solid var(--soft-edge,var(--line));border-radius:12px;padding:9px 13px;color:var(--ink);text-decoration:none;}
+.result-links a.action:focus-visible {outline:3px solid #8670e0;outline-offset:3px;}
 .action:disabled { opacity:.55; cursor:default; }
 .question-scene { display:grid; grid-template-columns:minmax(0,1fr) clamp(70px,15vw,118px); align-items:center; gap:10px; }
 .topic-art { display:grid; place-items:center; aspect-ratio:1; border-radius:45%; background:#ffffffa8; box-shadow:0 5px 16px #39235f10; }

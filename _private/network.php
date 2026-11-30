@@ -243,6 +243,40 @@ function anemiaSaveNetwork(PDO $db,bool $admin,?array $grant,string $staff,array
         $audit->execute([$staff,'grant',$username,$old,$new]);
         return 'บันทึกสิทธิ์เครือข่ายแล้ว';
     }
+    if ($action==='queue-owner') {
+        $code=$input['facility']??null;
+        $username=$input['owner_username']??null;
+        if (!is_string($code) || !preg_match('/^\d{5,12}$/D',$code) || !is_string($username) ||
+            !preg_match('/^[a-z0-9._-]{3,40}$/D',$username=trim($username))) {
+            throw new DomainException('กรุณาระบุชื่อบัญชีเจ้าหน้าที่');
+        }
+        [$scope,$params]=anemiaManageNetworkScope($admin,$grant);
+        $query=$db->prepare("SELECT f.district,p.region FROM anemia_network_facility f
+            JOIN anemia_province p ON p.code=LEFT(f.district,2) WHERE f.code=? AND $scope FOR UPDATE");
+        $query->execute([$code,...$params]);
+        $facility=$query->fetch(PDO::FETCH_ASSOC);
+        if (!$facility) throw new DomainException('ไม่มีสิทธิ์กำหนดผู้รับผิดชอบของหน่วยนี้');
+        $staffQuery=$db->prepare("SELECT s.role,a.region,a.province_code FROM anemia_staff s
+            LEFT JOIN anemia_staff_access a ON a.username=s.username WHERE s.username=? AND s.enabled=1 FOR UPDATE");
+        $staffQuery->execute([$username]);
+        $account=$staffQuery->fetch(PDO::FETCH_ASSOC);
+        if (!$account || !in_array($account['role'],['central_report','regional_report','provincial_report'],true) ||
+            ($account['role']==='central_report' && !$admin) ||
+            ($account['role']==='regional_report' && (int)$account['region']!==(int)$facility['region']) ||
+            ($account['role']==='provincial_report' && $account['province_code']!==substr($facility['district'],0,2))) {
+            throw new DomainException('ไม่พบบัญชีเจ้าหน้าที่ที่เปิดใช้งานและอยู่ในขอบเขตที่กำหนดได้');
+        }
+        $existing=$db->prepare('SELECT scope_kind,scope_code FROM anemia_network_grant WHERE username=? FOR UPDATE');
+        $existing->execute([$username]);
+        $assignment=$existing->fetch(PDO::FETCH_ASSOC);
+        if ($assignment) {
+            if ($assignment['scope_kind']==='facility' && $assignment['scope_code']===$code) return 'บัญชีนี้รับผิดชอบคิวของหน่วยนี้อยู่แล้ว';
+            throw new DomainException('บัญชีนี้มีสิทธิ์เครือข่ายเดิมอยู่แล้ว กรุณาตรวจที่เมนูกำหนดสิทธิ์เจ้าหน้าที่ก่อนเปลี่ยน');
+        }
+        $db->prepare("INSERT INTO anemia_network_grant VALUES (?,'facility',?)")->execute([$username,$code]);
+        $audit->execute([$staff,'queue-owner',$username,null,'facility:'.$code]);
+        return 'กำหนดผู้รับผิดชอบคิวแล้ว';
+    }
     if ($action==='district-hub') {
         [$scope,$params]=anemiaManageNetworkScope($admin,$grant);
         $district=$input['hub_district']??null;

@@ -119,6 +119,8 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    <button type="button" class="action booking-settings-trigger" aria-haspopup="dialog"
     data-kind="<?= esc($facility['kind']) ?>" data-unmatched="<?= $unmatched?'1':'0' ?>"
     data-hub-role="<?= $ownFacility?'0':'1' ?>" data-district-hub="<?= $facility['main_hospital']?'1':'0' ?>" data-custom-hub="<?= $facility['hub']!==null?'1':'0' ?>"
+    data-owners="<?= esc($facility['queue_owner_names']??'') ?>"
+    data-queue-url="<?= $canQueue && !$unmatched?'dashboard.php?view=contact-queue&amp;queue_facility='.esc($facility['code']):'' ?>"
     data-facility="<?= esc($facility['code']) ?>" data-name="<?= esc($facility['name']) ?>"
     data-appointment="<?= $facility['appointment']?'1':'0' ?>" data-callback="<?= $facility['callback']?'1':'0' ?>"
     data-resume="<?= $flags['paused']?esc($facility['paused_until']):'' ?>" data-requests="<?= number_format((int)$facility['open_requests']) ?>">
@@ -146,7 +148,6 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
 <dialog class="booking-settings-dialog" id="booking-settings-dialog" aria-labelledby="booking-settings-title">
  <form method="post" class="booking-settings-form">
   <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-  <input type="hidden" name="network_action" value="booking">
   <input type="hidden" name="facility">
   <div class="booking-settings-heading">
    <h3 id="booking-settings-title"><?= workspaceIcon('calendar') ?> ตั้งค่ารับจองออนไลน์</h3>
@@ -181,9 +182,18 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
     </select></label>
    </div>
   </fieldset>
+  <details class="booking-owner-tools">
+   <summary><?= workspaceIcon('users') ?> ผู้รับผิดชอบคิว</summary>
+   <p class="notice" data-booking-owners></p>
+   <div class="booking-owner-controls" data-booking-owner-controls>
+    <label>ชื่อบัญชีเจ้าหน้าที่<input name="owner_username" maxlength="40" autocomplete="off"></label>
+    <button class="action" type="submit" name="network_action" value="queue-owner" formnovalidate><?= workspaceIcon('person') ?> กำหนดผู้รับผิดชอบ</button>
+   </div>
+   <a class="action" data-booking-open-queue hidden><?= workspaceIcon('next') ?> เปิดคิวของหน่วยนี้</a>
+  </details>
   <div class="booking-settings-footer">
    <small>คำขอเดิมที่ยังเปิด <span data-booking-requests></span> รายการ</small>
-   <button class="action primary" type="submit"><?= workspaceIcon('save') ?> บันทึก</button>
+   <button class="action primary" type="submit" name="network_action" value="booking"><?= workspaceIcon('save') ?> บันทึก</button>
   </div>
  </form>
 </dialog>
@@ -209,6 +219,7 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
   const {resume,resume_day:day,resume_month:month,resume_year:year}=form.elements;
   for(const field of [day,month,year])field.addEventListener('change',()=>day.setCustomValidity(''));
   form.addEventListener('submit',event=>{
+   if(event.submitter?.value==='queue-owner')return;
    day.setCustomValidity('');
    const parts=[year.value,month.value,day.value];
    if(parts.every(value=>!value)){resume.value='';return;}
@@ -253,6 +264,14 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    day.value=savedDay?String(Number(savedDay)):'';
    day.setCustomValidity('');
    form.querySelector('[data-booking-name]').textContent=button.dataset.name;
+   const owners=form.querySelector('.booking-owner-tools');
+   owners.open=!button.dataset.owners && canSetHub;
+   owners.querySelector('[data-booking-owners]').textContent=button.dataset.owners||'ยังไม่มีผู้รับผิดชอบคิว';
+   owners.querySelector('[data-booking-owner-controls]').hidden=!canSetHub;
+   form.elements.owner_username.value='';
+   const queueLink=owners.querySelector('[data-booking-open-queue]');
+   queueLink.hidden=!button.dataset.queueUrl;
+   if(button.dataset.queueUrl)queueLink.href=button.dataset.queueUrl;
    form.querySelector('[data-booking-requests]').textContent=button.dataset.requests;
    bookingSettingsDialog.showModal();
   });

@@ -39,7 +39,7 @@ $events=$tabs+[
     'member-suspend'=>'ระงับบัญชีสมาชิก','member-restore'=>'คืนสถานะบัญชีสมาชิก',
     'member-demo-create'=>'สร้างลูกทีมจำลอง','member-demo-clear'=>'ล้างลูกทีมจำลอง',
     'network-register'=>'เพิ่มทะเบียนหน่วยบริการ','network-grant'=>'เปลี่ยนสิทธิ์เครือข่าย','network-link'=>'เปลี่ยนแม่ข่าย','network-booking'=>'ตั้งค่ารับคำขอออนไลน์',
-    'network-district-hub'=>'กำหนดโรงพยาบาลประจำอำเภอ','network-directory-match'=>'จับคู่หน่วยบริการกับหน้าค้นหา','network-registry-import'=>'นำเข้าทะเบียนหน่วยบริการ','network-booking-toggle'=>'เปิดหรือปิดรับจองออนไลน์','network-booking-trial'=>'เปลี่ยนสถานะทดลองจองโรงพยาบาล',
+    'network-queue-owner'=>'กำหนดผู้รับผิดชอบคิวหน่วยบริการ','network-district-hub'=>'กำหนดโรงพยาบาลประจำอำเภอ','network-directory-match'=>'จับคู่หน่วยบริการกับหน้าค้นหา','network-registry-import'=>'นำเข้าทะเบียนหน่วยบริการ','network-booking-toggle'=>'เปิดหรือปิดรับจองออนไลน์','network-booking-trial'=>'เปลี่ยนสถานะทดลองจองโรงพยาบาล',
     'voice-video-storage'=>'เปลี่ยนที่เก็บวิดีโอคลังความรู้','voice-save'=>'บันทึกฉบับร่าง Voice Coach','voice-publish'=>'เผยแพร่ Voice Coach',
     'queue-update'=>'เปลี่ยนสถานะคำขอ','queue-delete'=>'ลบคำขอ',
     'demo-queue-update'=>'เปลี่ยนสถานะคำขอทดสอบ','demo-queue-delete'=>'ลบคำขอทดสอบ',

@@ -109,13 +109,20 @@ $requestedWeek=filter_input(INPUT_GET,'review',FILTER_VALIDATE_INT);
 $review=$ready && in_array($requestedWeek,$completed,true)?$requestedWeek:null;
 $voiceWeek=$review??($phase===null?$next:null);
 $weekVoice=null;
+$weekVideo='';
+$videoPosition=$voiceWeek===1?'start':'middle';
+$audioPosition='middle';
 if ($ready && $voiceWeek!==null) {
     try {
         require_once __DIR__.'/_private/voice-coach.php';
         anemiaEnsureVoiceCoach($db);
-        $query=$db->prepare("SELECT v.display_text,v.audio IS NOT NULL AS has_audio,w.title,w.summary,w.activity FROM anemia_voice_coach v LEFT JOIN anemia_programme_copy w USING(slot,edition) WHERE v.slot=? AND v.edition='published'");
+        $query=$db->prepare("SELECT v.display_text,v.audio IS NOT NULL AS has_audio,w.title,w.summary,w.activity,m.video_url,m.video_position,m.audio_position FROM anemia_voice_coach v LEFT JOIN anemia_programme_copy w ON w.slot=v.slot AND w.edition=v.edition LEFT JOIN anemia_knowledge_media m ON m.slot=v.slot AND m.edition=v.edition WHERE v.slot=? AND v.edition='published'");
         $query->execute(['week-'.$voiceWeek]);
         $weekVoice=$query->fetch(PDO::FETCH_ASSOC);
+        $weekVideo=$weekVoice['video_url']??anemiaVoiceDefaultVideo('week-'.$voiceWeek);
+        if (anemiaKnowledgeVideoPath($weekVideo)!==null) $weekVideo='voice-coach.php?video=week-'.$voiceWeek;
+        $videoPosition=$weekVoice['video_position']??$videoPosition;
+        $audioPosition=$weekVoice['audio_position']??$audioPosition;
     } catch (Throwable $error) {
         error_log('Anemia programme Voice Coach: '.get_class($error));
     }
@@ -132,7 +139,7 @@ if ($ready && $voiceWeek!==null) {
 <link rel="stylesheet" href="style.css?v=portal-ui-v136">
 <script defer src="installed-update.js"></script><script defer src="public-navigation.js?v=3"></script>
 <link rel="stylesheet" href="participant-programme.css?v=8">
-<script defer src="participant-programme.js?v=3"></script>
+<script defer src="participant-programme.js?v=4"></script>
 </head>
 <body class="participant-profile-page programme-page">
 <?php $publicNavPage='programme'; require __DIR__.'/_private/public-subpage-header.php'; ?>
@@ -192,9 +199,11 @@ if ($ready && $voiceWeek!==null) {
         <a href="<?= programmeEscape($programmeUrl) ?>#programme-next">กลับไปทำต่อ</a>
        </div>
        <h2 id="programme-next"><?= programmeEscape($weekVoice['title']??$weeks[$review][0]) ?></h2>
+       <?php $mediaPosition='start'; require __DIR__.'/_private/programme-voice-view.php'; ?>
        <p><?= programmeEscape($weekVoice['summary']??($review===1?$intro:$readings[$review][0])) ?></p>
+       <?php $mediaPosition='middle'; require __DIR__.'/_private/programme-voice-view.php'; ?>
        <p><strong>ลองทำ</strong> · <?= programmeEscape($weekVoice['activity']??$weeks[$review][1]) ?></p>
-       <?php require __DIR__.'/_private/programme-voice-view.php'; ?>
+       <?php $mediaPosition='end'; require __DIR__.'/_private/programme-voice-view.php'; ?>
       </section>
     <?php elseif ($phase!==null): ?>
       <section class="programme-card" aria-labelledby="programme-next">
@@ -218,19 +227,12 @@ if ($ready && $voiceWeek!==null) {
       </section>
     <?php elseif ($next!==null): ?>
       <section class="programme-card<?= $next===1?' programme-lesson':'' ?>" aria-labelledby="programme-next">
-        <?php if ($next===1): ?><span class="programme-lesson-label">สัปดาห์ที่ 1 · คลิป 4 นาที</span><?php endif; ?>
+        <?php if ($next===1): ?><span class="programme-lesson-label">สัปดาห์ที่ 1</span><?php endif; ?>
         <h2 id="programme-next"><?= $next===1?'':'สัปดาห์ที่ '.$next.' · ' ?><?= programmeEscape($weekVoice['title']??$weeks[$next][0]) ?></h2>
 
+        <?php $mediaPosition='start'; require __DIR__.'/_private/programme-voice-view.php'; ?>
         <?php if ($next===1): ?>
-         <div class="programme-media">
-          <video class="programme-video" controls playsinline preload="none" src="12weeks/week_01.mp4" aria-label="คลิปรู้จักโลหิตจาง"></video>
-          <button type="button" class="programme-play" data-lesson-play hidden>
-           <span class="programme-cells" aria-hidden="true"><i></i><i></i><i></i></span>
-           <span class="programme-play-icon"><?= workspaceIcon('play') ?></span><strong>ดูคลิปบทเรียน</strong><small>3 นาที 53 วินาที</small>
-          </button>
-         </div>
-         <progress class="programme-watch" data-lesson-watch max="100" value="0" aria-label="สัดส่วนวิดีโอที่ดูแล้ว" hidden></progress>
-         <p data-lesson-progress role="status" class="programme-video-status">กดเล่นเพื่อเริ่มดูคลิป หรืออ่านสรุปด้านล่าง</p>
+         <p data-lesson-progress role="status" class="programme-video-status"><?= $weekVideo!==''?'ดูคลิปหรืออ่านสรุปบทเรียน':'อ่านสรุปก่อนตอบคำถามท้ายบท' ?></p>
          <details class="programme-reading" data-lesson-reading><summary>อ่านสรุปบทเรียน</summary>
           <p><?= programmeEscape($weekVoice['summary']??$intro) ?></p>
           <a class="programme-resource" href="index.html?view=learn" target="_blank" rel="noopener">อ่านต่อในคลังความรู้</a>
@@ -244,8 +246,9 @@ if ($ready && $voiceWeek!==null) {
          <?php elseif (in_array($next,[8,11],true)): ?><a class="programme-resource" href="https://www.who.int/news-room/fact-sheets/detail/anaemia">อ่านเพิ่มเติมเรื่องโลหิตจางจาก WHO (ภาษาอังกฤษ)</a>
          <?php elseif (in_array($next,[4,9,10],true)): ?><a class="programme-resource" href="https://ods.od.nih.gov/factsheets/Iron-Consumer/">อ่านเพิ่มเติมเรื่องธาตุเหล็กจาก NIH (ภาษาอังกฤษ)</a><?php endif; ?>
          <?php if ($weeks[$next][2]!==''): ?><a class="programme-resource" href="<?= programmeEscape($weeks[$next][2]) ?>" target="_blank" rel="noopener">เปิดหน้าที่ใช้ทำกิจกรรม (แท็บใหม่)</a><?php endif; ?></details><?php endif; ?>
-        <?php require __DIR__.'/_private/programme-voice-view.php'; ?>
+        <?php $mediaPosition='middle'; require __DIR__.'/_private/programme-voice-view.php'; ?>
         <p><strong>ลองทำ</strong> · <?= programmeEscape($weekVoice['activity']??$weeks[$next][1]) ?></p>
+        <?php $mediaPosition='end'; require __DIR__.'/_private/programme-voice-view.php'; ?>
         <form method="post" action="<?= programmeEscape($programmeUrl) ?>#programme-next">
           <?php programmeFormFields($csrf,'week',$programmeVersion); ?>
           <input type="hidden" name="week" value="<?= $next ?>">

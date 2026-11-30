@@ -38,13 +38,15 @@
   update();
  }
  read.hidden=false;
- play.hidden=false;
- watch.hidden=false;
- play.addEventListener('click',()=>{
-  play.hidden=true;
-  video.play().catch(()=>{if(!video.error)progress.textContent='แตะปุ่มเล่นบนวิดีโอเพื่อเริ่มดู';});
- });
- video.addEventListener('play',()=>{play.hidden=true;});
+ if(video){
+  play.hidden=false;
+  watch.hidden=false;
+  play.addEventListener('click',()=>{
+   play.hidden=true;
+   video.play().catch(()=>{if(!video.error)progress.textContent='แตะปุ่มเล่นบนวิดีโอเพื่อเริ่มดู';});
+  });
+  video.addEventListener('play',()=>{play.hidden=true;});
+ }
  next.addEventListener('click',()=>{
   if(next.disabled||index>=questions.length-1)return;
   index++;
@@ -61,9 +63,9 @@
   if(played/video.duration>=.9)complete('ดูคลิปครบตามเกณฑ์แล้ว ลองตอบคำถามท้ายบทได้เลย');
   else if(video.ended)progress.textContent='ลองดูช่วงที่ยังไม่ได้ดู หรือเลือกอ่านสรุปบทเรียน';
  }
- video.addEventListener('timeupdate',checkVideo);
- video.addEventListener('ended',checkVideo);
- video.addEventListener('error',()=>{
+ video?.addEventListener('timeupdate',checkVideo);
+ video?.addEventListener('ended',checkVideo);
+ video?.addEventListener('error',()=>{
   if(ready)return;
   progress.textContent='เปิดคลิปไม่ได้ อ่านสรุปแล้วตอบคำถามแทนได้';
   reading.open=true;

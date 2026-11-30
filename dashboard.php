@@ -239,7 +239,7 @@ try {
             $superseded='';
             $db->beginTransaction();
             try {
-                if (isset(anemiaVoiceArticles()[$slot])) {
+                if (anemiaVoiceSupportsVideo($slot)) {
                     $lock=$db->prepare("SELECT edition,video_url FROM anemia_knowledge_media WHERE slot=? ORDER BY edition FOR UPDATE");
                     $lock->execute([$slot]);
                     $previous=$lock->fetchAll(PDO::FETCH_KEY_PAIR);

@@ -14,7 +14,7 @@ if ($group==='programme') {
     $programmeCopy=anemiaVoiceProgrammeDefaults($slot);
     $programmeFields=['title'=>'หัวข้อบทเรียน','summary'=>'สรุปบทเรียน','activity'=>'ลองทำ'];
 }
-$mediaPositions=['start'=>'ก่อนเนื้อหา','middle'=>'ระหว่างเนื้อหากับข้อแนะนำ','end'=>'ท้ายบทความ'];
+$mediaPositions=$group==='programme'?['start'=>'ก่อนสรุปบทเรียน','middle'=>'ระหว่างสรุปกับลองทำ','end'=>'หลังลองทำ']:['start'=>'ก่อนเนื้อหา','middle'=>'ระหว่างเนื้อหากับข้อแนะนำ','end'=>'ท้ายบทความ'];
 $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'มีบางเรื่องให้ดูเพิ่ม','high'=>'แนะนำให้ตรวจเพิ่ม','unknown'=>'ข้อมูลยังไม่พอสรุป'];
 ?>
 <section class="card voice-coach-admin">
@@ -78,11 +78,11 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
      <audio controls preload="none" src="dashboard.php?view=voice-coach&amp;slot=<?= esc($slot) ?>&amp;draft_audio=1" aria-label="ฟังไฟล์ฉบับร่าง"></audio>
      <label><span><input type="checkbox" name="remove_audio" value="1"> นำเสียงออกจากฉบับร่าง</span></label>
     <?php endif; ?>
-    <?php if ($group==='knowledge'): ?>
+    <?php if (anemiaVoiceSupportsVideo($slot)): ?>
     <fieldset class="voice-knowledge-media">
-     <legend>สื่อประกอบบทความ</legend>
+     <legend><?= $group==='programme'?'สื่อประกอบบทเรียน':'สื่อประกอบบทความ' ?></legend>
      <?php
-      $draftVideo=$draft['video_url']??$published['video_url']??'';
+      $draftVideo=$draft['video_url']??$published['video_url']??anemiaVoiceDefaultVideo($slot);
       $uploadedVideo=anemiaKnowledgeVideoPath($draftVideo)!==null;
       $videoSource=$uploadedVideo?'upload':($draftVideo!==''?'link':'none');
      ?>
@@ -94,7 +94,7 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
      </fieldset>
      <label class="voice-video-link">ลิงก์วิดีโอ MP4<input type="text" name="video_url" maxlength="2048" value="<?= esc($uploadedVideo?'':$draftVideo) ?>" placeholder="12weeks/week_01.mp4"><small>ใช้ลิงก์ HTTPS โดยตรงหรือพาธไฟล์ในระบบ</small></label>
      <label class="voice-video-upload">ไฟล์ MP4<input type="file" name="video_file" accept="video/mp4,.mp4"><small><?= $uploadedVideo?'มีไฟล์อยู่แล้ว เลือกไฟล์ใหม่เพื่อแทนที่':'ขนาดไม่เกิน 50 MB หรือตามข้อจำกัดของโฮสต์' ?></small></label>
-     <?php foreach (['video_position'=>['ตำแหน่งวิดีโอ','middle','play'],'audio_position'=>['ตำแหน่งเสียง','end','sound']] as $field=>[$label,$default,$symbol]): ?>
+     <?php foreach (['video_position'=>['ตำแหน่งวิดีโอ',($slot==='week-1'?'start':'middle'),'play'],'audio_position'=>['ตำแหน่งเสียง',($group==='programme'?'middle':'end'),'sound']] as $field=>[$label,$default,$symbol]): ?>
      <fieldset class="voice-position-picker <?= $field==='video_position'?'voice-video-position':'' ?>">
       <legend><?= esc($label) ?></legend>
       <div class="voice-position-grid">

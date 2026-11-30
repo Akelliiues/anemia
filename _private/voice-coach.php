@@ -20,6 +20,16 @@ function anemiaVoiceProgrammeSlots(): array
     return $slots;
 }
 
+function anemiaVoiceSupportsVideo(string $slot): bool
+{
+    return isset(anemiaVoiceArticles()[$slot]) || isset(anemiaVoiceProgrammeSlots()[$slot]);
+}
+
+function anemiaVoiceDefaultVideo(string $slot): string
+{
+    return $slot==='week-1'?'12weeks/week_01.mp4':'';
+}
+
 function anemiaVoiceSlots(): array
 {
     return ['home'=>'ตัวอย่างบนหน้าหลัก','low'=>'ผลประเมิน · ดูแลต่อเนื่อง',
@@ -119,7 +129,7 @@ function anemiaVoiceSave(PDO $db,string $slot,array $input,array $file,string $a
             ON DUPLICATE KEY UPDATE title=VALUES(title),summary=VALUES(summary),activity=VALUES(activity)")
             ->execute([$slot,...$copy]);
     }
-    if (isset(anemiaVoiceArticles()[$slot]) && array_key_exists('video_url',$input)) {
+    if (anemiaVoiceSupportsVideo($slot) && array_key_exists('video_url',$input)) {
         $mode=$input['video_source']??'link';
         if (!in_array($mode,['link','upload','none'],true)) throw new DomainException('กรุณาเลือกแหล่งวิดีโอ');
         $video=is_string($input['video_url'])?trim($input['video_url']):null;

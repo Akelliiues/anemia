@@ -12,7 +12,7 @@ try {
     anemiaEnsureVoiceCoach($db);
     if (isset($_GET['video'])) {
         $slot=$_GET['video'];
-        if (!is_string($slot) || !isset(anemiaVoiceArticles()[$slot])) { http_response_code(404); exit; }
+        if (!is_string($slot) || !anemiaVoiceSupportsVideo($slot)) { http_response_code(404); exit; }
         anemiaKnowledgeVideoStream($db,$slot,'published');
     }
     if (isset($_GET['audio'])) {

@@ -22,14 +22,17 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid'?'live':'off');
  <?php endforeach; ?>
  </nav>
  <div class="service-heading"><h2><?= esc($serviceName) ?></h2>
- <span class="service-status"><?= $ready?'ตั้งค่าครบ':'รอตั้งค่า' ?></span></div>
+ <span class="service-status"><?= !$ready?'รอตั้งค่า':($mode==='live'?'เปิดใช้จริง · ควรทดสอบจากหน้าบ้าน':'ตั้งค่าครบ') ?></span></div>
  <?php if ($serviceNotice!==''): ?><p class="notice" role="status"><?= esc($serviceNotice) ?></p><?php endif; ?>
  <?php if (isset($settings['updated_at'])): ?><p class="service-meta">อัปเดตล่าสุด <?= esc(workspaceThaiShortDate($settings['updated_at'])) ?> โดย <?= esc($settings['updated_by']) ?></p><?php endif; ?>
  <?php if (anemiaServiceKey()===null): ?><p class="notice">ตั้งค่า ANEMIA_SERVICE_SETTINGS_KEY บนโฮสต์เพื่อเปิดการบันทึก</p><?php endif; ?>
+ <?php if (!function_exists('curl_init')): ?><p class="notice">เปิด PHP cURL บนโฮสต์ก่อนเชื่อมต่อบริการ</p><?php endif; ?>
+ <?php if ($serviceTab==='thaid' && !function_exists('openssl_verify')): ?><p class="notice">เปิด PHP OpenSSL บนโฮสต์เพื่อยืนยันลายเซ็น ThaID</p><?php endif; ?>
  <?php if ($serviceTab==='thaid'): ?>
-  <p>บันทึกสถานะการขอเชื่อมต่อและเลขอ้างอิงได้ การเข้าสู่ระบบผ่าน ThaID จะพร้อมเมื่อมีข้อมูลและสิทธิ์เชื่อมต่อจากกรมการปกครอง</p>
+  <p>ใช้ Client ID และ Client Secret จากกรมการปกครอง ลงทะเบียน Callback URL ให้ตรง แล้วเปิดใช้จริงหลังได้รับสิทธิ์ เลขอ้างอิงใช้ติดตามการขอเชื่อมต่อ</p>
   <p><a href="https://digitalid.bora.dopa.go.th/pr">เอกสารและช่องทางลงทะเบียน ThaID</a></p>
- <?php elseif ($serviceTab!=='otp'): ?>
+ <?php endif; ?>
+ <?php if ($serviceTab!=='otp'): ?>
   <div class="network-form"><label>Callback URL <input id="service-callback" readonly value="<?= esc(anemiaServiceCallback()) ?>"></label></div>
   <button type="button" class="action" onclick="const field=document.getElementById('service-callback');field.select();navigator.clipboard?.writeText(field.value).catch(()=>{});"><?= workspaceIcon('layout') ?>คัดลอก Callback URL</button>
   <p>คัดลอก URL นี้ไปตั้งค่าที่ผู้ให้บริการ หน้าเข้าสู่ระบบจะแสดงช่องทางนี้เมื่อเปิดใช้จริง</p>
@@ -55,7 +58,7 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid'?'live':'off');
   <?php endforeach; ?>
   <label>สถานะบริการ
    <select name="mode">
-    <?php foreach (($serviceTab==='thaid'?['off'=>'ปิด','pending'=>'รอการเชื่อมต่อ']:['off'=>'ปิด','test'=>'ทดสอบ','live'=>'เปิดใช้จริง']) as $value=>$label): ?>
+    <?php foreach (($serviceTab==='thaid'?['off'=>'ปิด','pending'=>'รอการเชื่อมต่อ','live'=>'เปิดใช้จริง']:['off'=>'ปิด','test'=>'ทดสอบ','live'=>'เปิดใช้จริง']) as $value=>$label): ?>
      <option value="<?= esc($value) ?>" <?= $mode===$value?'selected':'' ?>><?= esc($label) ?></option>
     <?php endforeach; ?>
    </select>

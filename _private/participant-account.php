@@ -21,7 +21,7 @@ function anemiaParticipantActivity(PDO $db,string $account): array
     if ($created) $events[]=['title'=>'สร้างบัญชี Anemia Portal','icon'=>'person','date'=>$created,'points'=>0];
     $query=$db->prepare('SELECT provider,connected_at FROM anemia_participant_identity WHERE account_id=? ORDER BY connected_at,provider');
     $query->execute([$account]);
-    $labels=['line'=>'LINE','google'=>'Google','facebook'=>'Facebook'];
+    $labels=['line'=>'LINE','google'=>'Google','facebook'=>'Facebook','thaid'=>'ThaID'];
     foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $index=>$identity) {
         $events[]=['title'=>'เชื่อมบัญชี '.($labels[$identity['provider']]??'ภายนอก'),'icon'=>'ready','date'=>$identity['connected_at'],'points'=>$index===0?5:0];
     }

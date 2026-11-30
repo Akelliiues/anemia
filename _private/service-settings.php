@@ -26,6 +26,8 @@ function anemiaServiceDefinitions(): array
         ]],
         'thaid'=>['ThaID','lock',[
             'THAID_REFERENCE'=>['เลขอ้างอิงการขอเชื่อมต่อ',false],
+            'ANEMIA_THAID_CLIENT_ID'=>['Client ID',false],
+            'ANEMIA_THAID_CLIENT_SECRET'=>['Client Secret',true],
         ]],
     ];
 }
@@ -65,14 +67,17 @@ function anemiaServiceCallback(): string
 
 function anemiaServiceReady(string $provider,array $settings): bool
 {
+    if (!function_exists('curl_init') || !empty($settings['locked'])) return false;
     foreach (anemiaServiceDefinitions()[$provider][2] as $key=>$_) {
+        if ($key==='THAID_REFERENCE') continue;
         if (anemiaServiceValue($settings,$key)==='') return false;
     }
     return match ($provider) {
         'otp'=>preg_match('/^SK[a-f0-9]{32}$/iD',anemiaServiceValue($settings,'ANEMIA_VERIFY_KEY')) &&
             preg_match('/^VA[a-f0-9]{32}$/iD',anemiaServiceValue($settings,'ANEMIA_VERIFY_SERVICE')),
-        'line','google','facebook'=>filter_var(anemiaServiceCallback(),FILTER_VALIDATE_URL)!==false &&
+        'line','google','facebook','thaid'=>filter_var(anemiaServiceCallback(),FILTER_VALIDATE_URL)!==false &&
             parse_url(anemiaServiceCallback(),PHP_URL_SCHEME)==='https' &&
+            ($provider!=='thaid' || function_exists('openssl_verify')) &&
             ($provider!=='facebook' || (
                 ctype_digit(anemiaServiceValue($settings,'ANEMIA_FACEBOOK_CLIENT_ID')) &&
                 preg_match('/^v[0-9]+\.[0-9]+$/D',anemiaServiceValue($settings,'ANEMIA_FACEBOOK_GRAPH_VERSION'))
@@ -127,7 +132,7 @@ function anemiaSaveService(string $provider,array $input,string $actor): void
         $settings=anemiaServiceSettings($provider);
         if (!empty($settings['locked'])) throw new DomainException('อ่านค่าที่เข้ารหัสไว้ไม่ได้ กรุณาตรวจคีย์บนโฮสต์');
         $mode=$input['mode']??'';
-        if (!in_array($mode,$provider==='thaid'?['off','pending']:['off','test','live'],true)) {
+        if (!in_array($mode,$provider==='thaid'?['off','pending','live']:['off','test','live'],true)) {
             throw new DomainException('กรุณาเลือกสถานะบริการ');
         }
         foreach ($definition[2] as $field=>$_) {

@@ -14,20 +14,22 @@ $_SESSION['csrf']??=bin2hex(random_bytes(32));
 $account=$_SESSION['account']??null;
 if (($_SESSION['until']??0)<time()) { unset($_SESSION['account']); $account=null; }
 require_once __DIR__.'/_private/service-settings.php';
+require_once __DIR__.'/_private/thaid.php';
 $redirect=anemiaServiceCallback();
 $facebookSettings=anemiaServiceSettings('facebook');
 $facebookVersion=anemiaServiceLiveValue($facebookSettings,'ANEMIA_FACEBOOK_GRAPH_VERSION');
 $providers=[
     'line'=>['LINE','https://access.line.me/oauth2/v2.1/authorize','https://api.line.me/oauth2/v2.1/token','openid'],
     'google'=>['Google','https://accounts.google.com/o/oauth2/v2/auth','https://oauth2.googleapis.com/token','openid profile'],
+    'thaid'=>['ThaID',ANEMIA_THAID_ISSUER.'/api/v2/oauth2/auth/',ANEMIA_THAID_ISSUER.'/api/v2/oauth2/token/','openid'],
     'facebook'=>['Facebook',"https://www.facebook.com/$facebookVersion/dialog/oauth","https://graph.facebook.com/$facebookVersion/oauth/access_token",'public_profile'],
 ];
 foreach ($providers as $key=>$details) {
     $prefix='ANEMIA_'.strtoupper($key);
     $config=$key==='facebook'?$facebookSettings:anemiaServiceSettings($key);
-    $providers[$key]+=[4=>anemiaServiceLiveValue($config,$prefix.'_CLIENT_ID'),5=>anemiaServiceLiveValue($config,$prefix.'_CLIENT_SECRET')];
+    $providers[$key]+=[6=>anemiaServiceReady($key,$config) && ($key!=='thaid'||($config['mode']??'')==='live'),4=>anemiaServiceLiveValue($config,$prefix.'_CLIENT_ID'),5=>anemiaServiceLiveValue($config,$prefix.'_CLIENT_SECRET')];
 }
-$canConnect=static fn(string $key): bool => isset($providers[$key]) && $providers[$key][4]!=='' && $providers[$key][5]!=='' &&
+$canConnect=static fn(string $key): bool => function_exists('curl_init') && isset($providers[$key]) && $providers[$key][6] && $providers[$key][4]!=='' && $providers[$key][5]!=='' &&
     filter_var($redirect,FILTER_VALIDATE_URL)!==false && parse_url($redirect,PHP_URL_SCHEME)==='https' &&
     ($key!=='facebook'||anemiaServiceReady('facebook',$facebookSettings));
 $invite=$_REQUEST['invite']??'';
@@ -132,8 +134,8 @@ try {
         $verifier=bin2hex(random_bytes(32));
         $_SESSION['oauth']=['state'=>$state,'provider'=>$key,'until'=>time()+600,'account'=>$account,'invite'=>$invite,'nonce'=>$nonce,'verifier'=>$verifier,'return_context'=>$returnContext];
         $params=['response_type'=>'code','client_id'=>$client,'redirect_uri'=>$redirect,'state'=>$state,'scope'=>$scope];
-        if ($key!=='facebook') $params+=['code_challenge'=>rtrim(strtr(base64_encode(hash('sha256',$verifier,true)),'+/','-_'),'='),'code_challenge_method'=>'S256'];
-        if ($key==='line') $params['nonce']=$nonce;
+        if (in_array($key,['google','line'],true)) $params+=['code_challenge'=>rtrim(strtr(base64_encode(hash('sha256',$verifier,true)),'+/','-_'),'='),'code_challenge_method'=>'S256'];
+        if (in_array($key,['line','thaid'],true)) $params['nonce']=$nonce;
         header('Location: '.$authorize.'?'.http_build_query($params),true,303); exit;
     }
     if (isset($_GET['state'])||isset($_GET['code'])||isset($_GET['error'])) {
@@ -150,11 +152,16 @@ try {
         if (!is_string($code)||$code==='') throw new DomainException('ยังไม่ได้เชื่อมบัญชี');
         [,,$tokenUrl,,$client,$secret]=$providers[$key];
         $params=['grant_type'=>'authorization_code','client_id'=>$client,'client_secret'=>$secret,'redirect_uri'=>$redirect,'code'=>$code];
-        if ($key!=='facebook') $params['code_verifier']=$flow['verifier'];
+        if (in_array($key,['google','line'],true)) $params['code_verifier']=$flow['verifier'];
         // Meta accepts a GET for its server-side code exchange.
         $tokens=$key==='facebook'?participantProviderJson($tokenUrl.'?'.http_build_query($params)):participantProviderJson($tokenUrl,$params);
         if ($key==='line') {
             $info=participantProviderJson('https://api.line.me/oauth2/v2.1/verify',['id_token'=>$tokens['id_token']??'','client_id'=>$client,'nonce'=>$flow['nonce']]);
+        } elseif ($key==='thaid') {
+            $idToken=$tokens['id_token']??null;
+            if (!is_string($idToken)) throw new RuntimeException('Missing ThaID identity token');
+            $jwks=participantProviderJson(ANEMIA_THAID_ISSUER.'/jwks/');
+            $info=['sub'=>anemiaThaidSubject($idToken,$jwks['keys']??[],$client,$flow['nonce'])];
         } else {
             $token=$tokens['access_token']??null;
             if (!is_string($token)||$token==='') throw new RuntimeException('Missing access token');
@@ -336,13 +343,12 @@ if ($account) {
  <input type="hidden" name="invite" value="<?= participantEscape($invite) ?>">
  <?php if ($returnToPortal): ?><input type="hidden" name="return" value="<?= participantEscape($returnContext) ?>"><?php endif; ?>
  <div class="actions">
-  <?php foreach (['line','google','facebook'] as $key): $label=$providers[$key][0]; $ready=$canConnect($key); $connected=in_array($key,$linked,true); ?>
+  <?php foreach (['line','google','facebook','thaid'] as $key): $label=$providers[$key][0]; $ready=$canConnect($key); $connected=in_array($key,$linked,true); ?>
    <button class="action" name="provider" value="<?= $key ?>" <?= !$ready||$connected?'disabled':'' ?>>
-    <span class="participant-provider-mark" data-provider="<?= $key ?>" aria-hidden="true"><?= ['line'=>'L','google'=>'G','facebook'=>'f'][$key] ?></span>
+    <span class="participant-provider-mark" data-provider="<?= $key ?>" aria-hidden="true"><?= ['line'=>'L','google'=>'G','facebook'=>'f','thaid'=>'T'][$key] ?></span>
     <?= $connected?'เชื่อมแล้ว · ':($ready?($account?'เชื่อมด้วย ':'เข้าสู่ระบบด้วย '):'') ?><?= participantEscape($label) ?><?= !$ready&&!$connected?' · ยังไม่เปิด':'' ?>
    </button>
   <?php endforeach; ?>
-  <button class="action" type="button" disabled><?= workspaceIcon('person') ?>ThaID · รอเปิดบริการ</button>
  </div>
  <?php if ($account): ?><div class="actions"><a class="action" href="login.php?entry=portal"><?= workspaceIcon('lock') ?> เข้าสู่ระบบเจ้าหน้าที่</a><button class="action" name="provider" value="logout"><?= workspaceIcon('logout') ?>ออกจากระบบ</button></div><?php endif; ?>
 </form>

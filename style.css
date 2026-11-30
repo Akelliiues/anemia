@@ -3040,3 +3040,7 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .voice-position-text {display:block;height:.36rem;background:repeating-linear-gradient(to bottom,var(--muted) 0 1px,transparent 1px 3px);opacity:.45;}
 .voice-position-media {display:grid;place-items:center;height:1.15rem;border-radius:.25rem;color:var(--violet);background:color-mix(in srgb,var(--violet) 19%,transparent);}
 .voice-position-media svg {width:.85rem;height:.85rem;}
+
+.voice-public-preview {display:block;width:100%;height:clamp(25rem,70vh,50rem);border:1px solid var(--line);border-radius:.75rem;background:var(--soft-surface);}
+.voice-preview-page .public-header,.voice-preview-page .site-footer,.voice-preview-page .floating-back {display:none;}
+.voice-preview-page #main {width:100%;max-width:none;margin:0;padding:.5rem;}

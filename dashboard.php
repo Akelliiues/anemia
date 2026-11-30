@@ -217,6 +217,26 @@ try {
         anemiaEnsureVoiceCoach($db);
         $slot=$_GET['slot']??'home';
         if (!is_string($slot) || !isset(anemiaVoiceSlots()[$slot])) { http_response_code(404); exit; }
+        if (isset($_GET['preview_voice']) && $_SERVER['REQUEST_METHOD']==='GET') {
+            $edition=$_GET['preview_voice'];
+            if (!in_array($edition,['draft','published'],true)) { http_response_code(400); exit; }
+            $query=$db->prepare("SELECT v.display_text,v.audio IS NOT NULL AS has_audio,m.video_url,m.video_position,m.audio_position
+                FROM anemia_voice_coach v LEFT JOIN anemia_knowledge_media m ON m.slot=v.slot AND m.edition=v.edition
+                WHERE v.slot=? AND v.edition=?");
+            $query->execute([$slot,$edition]);
+            $entry=$query->fetch(PDO::FETCH_ASSOC);
+            if ($entry) {
+                $base='dashboard.php?view=voice-coach&slot='.rawurlencode($slot);
+                $entry['audio_url']=$edition==='draft'?$base.'&draft_audio=1':'voice-coach.php?audio='.rawurlencode($slot);
+                if (anemiaKnowledgeVideoPath($entry['video_url']??'')!==null) {
+                    $entry['video_url']=$edition==='draft'?$base.'&draft_video=1':'voice-coach.php?video='.rawurlencode($slot);
+                }
+            }
+            header('Content-Type: application/json; charset=UTF-8');
+            header('Cache-Control: no-store');
+            echo json_encode(['slots'=>(object)($entry?[$slot=>$entry]:[])],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+            exit;
+        }
         if (isset($_GET['draft_video']) && in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) {
             session_write_close();
             anemiaKnowledgeVideoStream($db,$slot,'draft');
@@ -954,7 +974,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v201">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v202">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=11"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>

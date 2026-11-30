@@ -165,6 +165,18 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
     <p class="notice">ตัวอย่างหน้าทบทวน · <?= $published?'ฉบับที่เผยแพร่':'เนื้อหาเริ่มต้น' ?></p>
     <div class="participant-programme voice-programme-preview"><?php $renderPreview($published,false); ?></div>
     <?php if ($published): ?><p class="notice">เผยแพร่ <?= esc(workspaceThaiShortDate($published['updated_at'])) ?> โดย <?= esc($published['updated_by']) ?></p><?php endif; ?>
+   <?php elseif (in_array($group,['results','knowledge'],true)):
+    $previewUrl='index.html?preview_voice='.rawurlencode($slot);
+   ?>
+    <p class="notice">ตัวอย่างหน้าบ้าน · <?= $published?'ฉบับที่เผยแพร่':'เนื้อหาเริ่มต้น' ?></p>
+    <iframe class="voice-public-preview" src="<?= esc($previewUrl.'&edition=published') ?>" title="ตัวอย่างหน้าเว็บฉบับเผยแพร่" loading="lazy"></iframe>
+    <?php if ($draft): ?>
+     <details class="notice">
+      <summary>ดูตัวอย่างฉบับร่างที่บันทึกแล้ว</summary>
+      <iframe class="voice-public-preview" src="<?= esc($previewUrl.'&edition=draft') ?>" title="ตัวอย่างหน้าเว็บฉบับร่าง" loading="lazy"></iframe>
+     </details>
+    <?php endif; ?>
+    <?php if ($published): ?><p class="notice">เผยแพร่ <?= esc(workspaceThaiShortDate($published['updated_at'])) ?> โดย <?= esc($published['updated_by']) ?></p><?php endif; ?>
    <?php elseif ($published): ?>
     <p class="voice-coach-copy"><?= esc($published['display_text']) ?></p>
     <?php if ($published['has_audio']): ?><audio controls preload="none" src="voice-coach.php?audio=<?= esc($slot) ?>" aria-label="ฟังเสียงที่เผยแพร่"></audio>

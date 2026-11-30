@@ -35,6 +35,8 @@ const icon=name=>name==='drop'?`<img class="portal-heart-mark" src="portal-heart
 const button=(label,go,symbol,primary=false)=>`<button class="action ${primary?'primary':''}" data-go="${go}">${icon(symbol)}${label}</button>`;
 const box=name=>`<span class="iconbox">${icon(name)}</span>`;
 const main=document.querySelector('#main');
+const previewParams=new URLSearchParams(location.search);
+const previewSlot=window.parent!==window?previewParams.get('preview_voice'):null;
 const levels={unknown:['คุณดูคำแนะนำต่อได้เลย','บางเรื่องยังไม่แน่ใจ จึงยังสรุประดับความเสี่ยงไม่ได้ หากนึกออก ค่อยเติมเฉพาะส่วนนั้นได้','book'],low:['คำตอบของคุณบ่งชี้ว่าความเสี่ยงโลหิตจางน้อย','มื้อต่อไปลองเพิ่มผัก และเลือกอาหารที่มีธาตุเหล็ก เช่น เนื้อไม่ติดมันหรือถั่ว หากมีอาการหรือยังเป็นกังวล ปรึกษาหน่วยบริการได้เลย','check'],medium:['ลองทบทวนคำตอบอีกนิดนะคะ','มีบางคำตอบที่ควรดูเพิ่ม ลองตอบอีกมุมได้ หรือเลือกปรึกษาหน่วยบริการเรื่องตรวจเลือดได้เลย','book'],high:['ตรวจเลือดเพื่อให้รู้ชัดขึ้นนะคะ','จากคำตอบของคุณ เราแนะนำให้ตรวจเลือดเพิ่มเติม คุณเลือกสถานที่ตรวจหรือขอให้เจ้าหน้าที่ติดต่อกลับได้ตามที่สะดวก','hospital']};
 let answers=[],originalAnswers=[],bodyMeasurements=null,reviewingMissing=false,multipleSymptoms=false,step=0,level='low',request=null,requestKind=null,requestReceipt=null,stage=0,lessonProgress=0;
 let reviewed=false, reviewIndex=null;
@@ -141,7 +143,7 @@ const audioUI=(key,homeCard=false,article=false)=>`<section class="${homeCard?'c
 function loadVoiceCoach(){
  const cards=[...main.querySelectorAll('[data-voice-coach]')];
  if(!cards.length)return;
- voiceCoachRequest??=fetch('voice-coach.php').then(response=>response.ok?response.json():null)
+ voiceCoachRequest??=fetch(previewSlot?'dashboard.php?view=voice-coach&slot='+encodeURIComponent(previewSlot)+'&preview_voice='+(previewParams.get('edition')==='draft'?'draft':'published'):'voice-coach.php').then(response=>response.ok?response.json():null)
   .then(data=>data?.slots??null).catch(()=>null);
  voiceCoachRequest.then(slots=>{
   for(const card of cards){
@@ -184,7 +186,7 @@ function loadVoiceCoach(){
     audio.hidden=true;
     card.querySelector('[data-voice-error]').textContent='เปิดไฟล์เสียงไม่ได้ อ่านคำแนะนำด้านบนได้ค่ะ';
    },{once:true});
-   audio.src='voice-coach.php?audio='+encodeURIComponent(key);
+   audio.src=entry.audio_url??('voice-coach.php?audio='+encodeURIComponent(key));
    audio.hidden=false;
   }
  });
@@ -1459,6 +1461,16 @@ document.addEventListener('click',event=>{
  case 'open-data':openData();break;case 'reload-public-activity':loadPublicActivity(document.querySelector('#public-activity'));break;case 'public-clear-region':selectPublicRegion(null);break;case 'export-public':exportPublic();break;case 'track':track();break;case 'save-request-receipt':saveRequestReceipt();break;case 'refresh-request-status':loadRequestState(document.querySelector('#request-status-dialog'),true);break;case 'staff-entry':if(window.location?.protocol==='http:'||window.location?.protocol==='https:'){window.location.assign('login');}else staff();break;case 'staff':staff();break;case 'admin-clear-region':if(adminScope()?.key==='central'){adminRegion='';staff();document.querySelector('#admin-region')?.focus();}break;case 'admin-reports':if(canReport(adminScope())){adminView='reports';staff();}break;case 'admin-csv':adminExport();break;case 'admin-print':if(canReport(adminScope())&&adminView==='reports')printDemoReport(adminScope());break;case 'advance':if(canUpdateQueue(adminScope())&&stage<2){stage++;staff();}break;case 'export':if(canUpdateQueue(adminScope()))exportData();break;
  }
 });
+if(previewSlot && (Object.hasOwn(levels,previewSlot)||knowledge.some(article=>article[0]===previewSlot))){
+ document.body.classList.add('voice-preview-page');
+ document.addEventListener('click',event=>{
+  if(event.target.closest('a,button')){event.preventDefault();event.stopImmediatePropagation();}
+ },true);
+ if(Object.hasOwn(levels,previewSlot)){
+  level=previewSlot;
+  result();
+ }else openArticle(previewSlot);
+}else{
 home();
 if(testAppointmentOtp)facilities(false);
 else if(teamInvite||new URLSearchParams(location.search).has('team'))showTeamChallenge();
@@ -1475,3 +1487,4 @@ else {
  }
 }
 window.addEventListener('hashchange',openRequestFromHash);
+}

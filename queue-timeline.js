@@ -284,25 +284,20 @@ function initializeQueueTimeline() {
   const details=confirmDialog.querySelector('[data-delete-message]');
   const confirmButton=confirmDialog.querySelector('[data-delete-confirm]');
   const closeButton=confirmDialog.querySelector('[data-delete-close]');
-  let deleted=false;
+  const successDialog=document.querySelector('#queue-delete-success');
   deleteButton.addEventListener('click',()=>{
    const receipt=form.elements.receipt.value;
    if(!receipt||submit.disabled)return;
-   deleted=false;
    title.textContent='ยืนยันการลบคำขอ';
    receiptLabel.textContent=receipt;
    details.textContent='ระบบจะลบคำขอ ประวัติ และผลตรวจอย่างถาวร';
-   closeButton.textContent='ยกเลิก';
-   confirmButton.hidden=false;
    confirmDialog.showModal();
    closeButton.focus();
   });
   confirmDialog.addEventListener('cancel',event=>{
    if(confirmButton.disabled)event.preventDefault();
   });
-  confirmDialog.addEventListener('close',()=>{
-   if(!deleted)return;
-   dialog.close();
+  successDialog.addEventListener('close',()=>{
    document.dispatchEvent(new Event('anemia:queue-changed'));
    document.dispatchEvent(new Event('anemia:queue-deleted'));
   });
@@ -317,18 +312,16 @@ function initializeQueueTimeline() {
     body.set('queue_action','delete');
     const response=await fetch(location.href,{method:'POST',body,cache:'no-store'});
     if(response.status!==204)throw new Error('Queue deletion failed');
-    deleted=true;
-    title.textContent='ลบคำขอแล้ว';
-    details.textContent='ลบรายการออกจากคิวเรียบร้อยแล้ว';
-    confirmButton.hidden=true;
-    closeButton.textContent='เสร็จสิ้น';
+    confirmDialog.close();
+    dialog.close();
+    successDialog.showModal();
    }catch{
     title.textContent='ลบคำขอไม่สำเร็จ';
     details.textContent='กรุณาตรวจว่ารายการยังอยู่และบัญชียังเข้าสู่ระบบ แล้วลองอีกครั้ง';
    }finally{
     confirmButton.disabled=false;
     closeButton.disabled=false;
-    closeButton.focus();
+    if(confirmDialog.open)closeButton.focus();
    }
   });
  }

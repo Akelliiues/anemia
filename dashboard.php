@@ -1680,6 +1680,15 @@ function workspaceInfo(string $page, ?array $release = null): void
     <p role="status" data-round-message></p>
    </section>
   </dialog>
+  <?php if ($isAdmin): ?>
+   <dialog class="signal-dialog workspace-dialog" id="queue-delete-success" aria-labelledby="queue-delete-success-title" aria-describedby="queue-delete-success-message">
+    <h2 id="queue-delete-success-title"><?= workspaceIcon('check') ?> ลบคำขอเรียบร้อยแล้ว</h2>
+    <p id="queue-delete-success-message">รายการถูกนำออกจากคิวแล้ว</p>
+    <form method="dialog" class="actions">
+     <button type="submit" class="action primary" autofocus>เสร็จสิ้น</button>
+    </form>
+   </dialog>
+  <?php endif; ?>
   <?php endif; ?>
   <?php if ($focusReceipt==='' && (!$mobileQueue || $queuePage>1 || $queueNext)): ?>
    <?php $pageUrl=($mobileQueue?$mobileQueueUrl.'&tab='.$queueTab:$desktopQueueUrl.($queueState!==''?'&status='.rawurlencode($queueState):'').($queueKind!==''?'&kind='.$queueKind:'')).'&page='; ?>
@@ -1690,7 +1699,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    </nav>
   <?php endif; ?>
   </section>
-  <script defer src="queue-timeline.js?v=22"></script>
+  <script defer src="queue-timeline.js?v=23"></script>
   <?php elseif ($view === 'services'):
    require_once __DIR__.'/_private/service-settings.php';
    require __DIR__.'/_private/service-view.php';

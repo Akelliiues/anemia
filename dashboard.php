@@ -773,16 +773,6 @@ try {
             $counts->execute($queueParams);
             $mobileTotals=array_combine(array_keys($mobileFilters),$counts->fetch(PDO::FETCH_NUM));
         } else {
-        $report=$db->prepare("SELECT COUNT(*) AS requested,
-            SUM(q.state IN ('attended','test_completed','follow_up') OR EXISTS
-                (SELECT 1 FROM anemia_request_history h WHERE h.receipt=q.receipt AND h.state='attended')) AS attended,
-            SUM(c.receipt IS NOT NULL) AS recorded,
-            SUM(c.result_code='confirmed') AS confirmed,
-            SUM(c.result_code='not_confirmed') AS not_confirmed,
-            SUM(c.result_code='inconclusive') AS inconclusive
-            FROM $contactTable q LEFT JOIN anemia_request_confirmation c ON c.receipt=q.receipt WHERE $queueScope");
-        $report->execute($queueParams);
-        $referralStats=$report->fetch(PDO::FETCH_ASSOC);
         $stateCounts=$db->prepare("SELECT q.state,COUNT(*) FROM $contactTable q WHERE $queueScope".
             ($attentionOnly?' AND '.$attention:'').' GROUP BY q.state');
         $stateCounts->execute($queueParams);
@@ -1607,15 +1597,6 @@ function workspaceInfo(string $page, ?array $release = null): void
    <?php endforeach; ?>
   </div>
   <p><?= $demoQueue?'แสดงข้อมูลติดต่อที่กรอกในโหมดทดสอบ คิวนี้แยกจากคิวจริงและไม่มีการส่ง SMS':'ผู้ดูแลประสานกับหน่วยบริการที่ผู้ขอเลือก' ?></p>
-  <details data-queue-referral-summary>
-   <summary>สรุปการส่งต่อในคิวนี้</summary>
-   <p>นับจากคำขอทั้งหมดตามสิทธิ์เข้าถึง ยอดผลตรวจนับเฉพาะรายการที่บันทึกผลแล้ว</p>
-   <dl>
-   <?php foreach (['requested'=>'คำขอทั้งหมด','attended'=>'เข้ารับบริการแล้ว','recorded'=>'บันทึกผลตรวจแล้ว'] + ANEMIA_CONFIRMATION_RESULTS as $key=>$label): ?>
-    <dt><?= esc($label) ?></dt><dd><?= number_format((int)($referralStats[$key] ?? 0)) ?> รายการ</dd>
-   <?php endforeach; ?>
-   </dl>
-  </details>
   <?php endif; ?>
   <?php if (!$mobileQueue): ?><div class="queue-list-viewport"><?php endif; ?>
   <?php if (!$contactQueue): ?><p class="queue-empty">ไม่พบคำขอในหน้านี้</p><?php else: ?>
@@ -1709,7 +1690,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    </nav>
   <?php endif; ?>
   </section>
-  <script defer src="queue-timeline.js?v=21"></script>
+  <script defer src="queue-timeline.js?v=22"></script>
   <?php elseif ($view === 'services'):
    require_once __DIR__.'/_private/service-settings.php';
    require __DIR__.'/_private/service-view.php';

@@ -163,7 +163,8 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
   </div>
   <fieldset class="booking-settings-channels" data-booking-hub-options hidden disabled>
    <legend>แม่ข่าย</legend>
-   <label data-hospital-hub><input type="checkbox" name="district_hub" value="1"> กำหนดหน่วยนี้เป็นแม่ข่ายอำเภอ</label>
+   <label data-hospital-hub><input type="checkbox" name="district_hub" value="1"> ใช้หน่วยนี้เป็นแม่ข่ายเริ่มต้นของอำเภอ</label>
+   <small data-hospital-hub-hint>หากอำเภอมีแม่ข่ายเดิม รพ.สต. ที่ใช้ค่าเริ่มต้นจะเปลี่ยนตาม</small>
    <label data-primary-hub><input type="checkbox" name="hub_choice" value="default"> ใช้โรงพยาบาลประจำอำเภอเป็นแม่ข่าย</label>
   </fieldset>
   <fieldset class="booking-settings-channels" data-booking-channels-options>
@@ -244,6 +245,7 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    const hubOptions=form.querySelector('[data-booking-hub-options]');
    hubOptions.hidden=hubOptions.disabled=!canSetHub;
    form.querySelector('[data-hospital-hub]').hidden=!isHospital;
+   form.querySelector('[data-hospital-hub-hint]').hidden=!isHospital||button.dataset.districtHub==='1';
    form.elements.district_hub.checked=button.dataset.districtHub==='1';
    form.elements.district_hub.disabled=!isHospital||form.elements.district_hub.checked;
    form.querySelector('[data-primary-hub]').hidden=isHospital;

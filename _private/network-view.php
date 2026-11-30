@@ -217,7 +217,8 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
  <?php $districtHospitals=array_filter($facilities,static fn(array $unit): bool=>$unit['kind']==='hospital' && !empty($unit['main_hospital'])); ?>
  <?php if (count($districtHospitals)===1): ?>
   <p class="notice"><?= workspaceIcon('hospital') ?> แม่ข่ายเริ่มต้น · <strong><?= esc(reset($districtHospitals)['name']) ?></strong></p>
- <?php elseif (!$districtHospitals && $hospitals): ?>
+ <?php endif; ?>
+ <?php if ($hospitals && (count($hospitals)>1 || !$districtHospitals)): ?>
   <form method="post" class="network-form">
    <input type="hidden" name="csrf" value="<?= esc($token) ?>">
    <input type="hidden" name="network_action" value="district-hub">
@@ -226,7 +227,7 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
     <option value="">เลือกโรงพยาบาลแม่ข่ายเริ่มต้น</option>
     <?php foreach ($hospitals as $code=>$name): ?><option value="<?= esc((string)$code) ?>"><?= esc($name) ?></option><?php endforeach; ?>
    </select></label>
-   <button class="action" type="submit"><?= workspaceIcon('save') ?> กำหนดแม่ข่ายเริ่มต้น</button>
+   <button class="action" type="submit"><?= workspaceIcon('save') ?> <?= $districtHospitals?'เปลี่ยนแม่ข่ายเริ่มต้น':'กำหนดแม่ข่ายเริ่มต้น' ?></button>
   </form>
  <?php endif; ?>
  <div class="tablewrap"><table class="admin-table">

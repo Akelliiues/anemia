@@ -208,7 +208,12 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
 </nav>
 <?php endif; ?>
 <?php else: ?>
- <p class="notice"><?= !$ownFacility && $provinceFilter===''?'เลือกจังหวัดเพื่อดูหน่วยบริการ':'ไม่พบหน่วยบริการตามตัวกรอง' ?></p>
+  <div class="booking-match-queue" role="status">
+  <span><?= workspaceIcon('info') ?> <?= $bookingMatchState==='pending'?'ไม่มีหน่วยบริการรอจับคู่ตามตัวกรอง':'ไม่พบหน่วยบริการตามตัวกรอง' ?></span>
+  <?php if ($bookingMatchState==='pending'): ?>
+   <a class="action" href="dashboard.php?<?= esc(http_build_query(array_replace($bookingFilters,['booking_match_state'=>'']))) ?>">ดูทุกสถานะการจับคู่</a>
+  <?php endif; ?>
+ </div>
  <?php if ($bookingPage>1): ?><a class="action" href="dashboard.php?<?= esc(http_build_query(array_diff_key($_GET,['booking_page'=>true]))) ?>">กลับหน้าแรก</a><?php endif; ?>
 <?php endif; ?>
 <script>

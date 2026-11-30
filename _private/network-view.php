@@ -49,6 +49,7 @@ if ($bookingMatch && $bookingMatch['facility_key']!==anemiaUnmatchedFacilityKey(
 $bookingFilters=['view'=>'network','network_tab'=>'booking','network_region'=>$regionFilter?:'','booking_province'=>$provinceFilter,'district'=>$districtFilter,
     'booking_search'=>$bookingSearch,'booking_type'=>$bookingType,'booking_status'=>$bookingStatus,'booking_match_state'=>$bookingMatchState];
 $facilities=[];
+$networkListUnavailable=false;
 if ($bookingTab?($ownFacility || $provinceFilter!==''):$districtFilter!=='') {
     $where=$networkScope;
     $params=$networkParams;
@@ -70,7 +71,7 @@ if ($bookingTab?($ownFacility || $provinceFilter!==''):$districtFilter!=='') {
             $where.=' AND f.kind=?';
             $params[]=$bookingType;
         }
-        if ($bookingMatchState==='pending') $where.=" AND f.facility_key=SHA2(CONCAT('hcode-unmatched:',f.code),256)";
+        if ($bookingMatchState==='pending') $where.=" AND CAST(f.facility_key AS BINARY)=CAST(SHA2(CONCAT('hcode-unmatched:',f.code),256) AS BINARY)";
         if ($bookingStatus!=='') {
             $online="(v.facility_code IS NULL AND (f.kind='hospital' OR ".anemiaEffectiveHub('f')." IS NOT NULL)
                 AND (COALESCE(b.appointment,0)=1 OR COALESCE(b.callback,0)=1)
@@ -82,12 +83,17 @@ if ($bookingTab?($ownFacility || $provinceFilter!==''):$districtFilter!=='') {
     $bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at,(v.facility_code IS NOT NULL) AS hidden':'';
     $bookingJoin=$bookingTab?' LEFT JOIN anemia_network_booking b ON b.facility_code=f.code LEFT JOIN anemia_network_hidden_facility v ON v.facility_code=f.code':'';
     $limit=$bookingTab?' LIMIT 51 OFFSET '.(($bookingPage-1)*50):'';
-    $query=$db->prepare("SELECT f.code,f.facility_key,f.name,f.kind,f.district,f.hub,f.main_hospital,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
-      (SELECT COUNT(*) FROM anemia_contact_queue q WHERE q.facility_key=f.facility_key AND q.state<>'closed') AS open_requests
-      FROM anemia_network_facility f LEFT JOIN anemia_network_facility h ON h.code=".anemiaEffectiveHub('f')."
-      $bookingJoin WHERE $where ORDER BY f.name,f.code$limit");
-    $query->execute($params);
-    $facilities=$query->fetchAll(PDO::FETCH_ASSOC);
+    try {
+        $query=$db->prepare("SELECT f.code,f.facility_key,f.name,f.kind,f.district,f.hub,f.main_hospital,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
+          (SELECT COUNT(*) FROM anemia_contact_queue q WHERE q.facility_key=f.facility_key AND q.state<>'closed') AS open_requests
+          FROM anemia_network_facility f LEFT JOIN anemia_network_facility h ON h.code=".anemiaEffectiveHub('f')."
+          $bookingJoin WHERE $where ORDER BY f.name,f.code$limit");
+        $query->execute($params);
+        $facilities=$query->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $error) {
+        error_log('Anemia network list query failed (SQLSTATE '.$error->getCode().')');
+        $networkListUnavailable=true;
+    }
     $bookingHasNext=$bookingTab && count($facilities)>50;
     if ($bookingHasNext) array_pop($facilities);
 }
@@ -211,6 +217,8 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
  <?php if (!$ownFacility && !$regionFilter): ?><p class="notice">เลือกเขตสุขภาพเพื่อเริ่มค้นหาหน่วยบริการ</p>
  <?php elseif (!$ownFacility && $provinceFilter===''): ?><p class="notice">เลือกจังหวัดเพื่อดูหน่วยบริการ</p>
  <?php elseif (!$bookingTab && $districtFilter===''): ?><p class="notice">เลือกอำเภอหรือเขตเพื่อดูเครือข่ายแม่ข่าย</p>
+ <?php elseif ($networkListUnavailable): ?>
+  <p class="notice" role="alert">โหลดรายการหน่วยบริการไม่ได้ กรุณาลองกดแสดงหน่วยบริการอีกครั้ง</p>
  <?php elseif ($bookingTab): ?>
  <?php require __DIR__.'/network-booking-view.php'; ?>
  <?php else: ?>

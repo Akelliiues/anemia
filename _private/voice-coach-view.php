@@ -136,7 +136,7 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
      <details class="notice">
       <summary>ดูตัวอย่างฉบับร่างที่บันทึกแล้ว</summary>
       <h3><?= esc($draft['title']??$programmeCopy['title']) ?></h3>
-      <p class="voice-coach-copy"><?= esc($draft['summary']??$programmeCopy['summary']) ?></p>
+      <p class="voice-coach-copy"><?= nl2br(esc($draft['summary']??$programmeCopy['summary'])) ?></p>
       <p><strong>ลองทำ</strong> · <?= esc($draft['activity']??$programmeCopy['activity']) ?></p>
       <h3>Voice Coach ประจำสัปดาห์</h3>
       <p class="voice-coach-copy"><?= esc($draft['display_text']) ?></p>
@@ -144,7 +144,7 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
     <?php endif; ?>
     <p class="notice">ตัวอย่างเนื้อหาที่แสดงบนหน้าบ้าน</p>
     <h3><?= esc($published['title']??$programmeCopy['title']) ?></h3>
-    <p class="voice-coach-copy"><?= esc($published['summary']??$programmeCopy['summary']) ?></p>
+    <p class="voice-coach-copy"><?= nl2br(esc($published['summary']??$programmeCopy['summary'])) ?></p>
     <p><strong>ลองทำ</strong> · <?= esc($published['activity']??$programmeCopy['activity']) ?></p>
     <?php if ($published): ?><h3>Voice Coach ประจำสัปดาห์</h3><?php endif; ?>
    <?php endif; ?>
@@ -160,7 +160,7 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
     <details><summary>ดูข้อความตัวอย่างเดิม</summary><p class="voice-coach-copy"><?= esc($example) ?></p></details>
    <?php else: ?>
     <p class="notice">หน้าบ้านใช้ข้อความเดิมจนกว่าจะมีฉบับเผยแพร่</p>
-    <p class="voice-coach-copy"><?= esc($example) ?></p>
+    <?php if ($group!=='programme'): ?><p class="voice-coach-copy"><?= esc($example) ?></p><?php endif; ?>
    <?php endif; ?>
   </section>
  </div>

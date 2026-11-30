@@ -200,7 +200,7 @@ if ($ready && $voiceWeek!==null) {
        </div>
        <h2 id="programme-next"><?= programmeEscape($weekVoice['title']??$weeks[$review][0]) ?></h2>
        <?php $mediaPosition='start'; require __DIR__.'/_private/programme-voice-view.php'; ?>
-       <p><?= programmeEscape($weekVoice['summary']??($review===1?$intro:$readings[$review][0])) ?></p>
+       <p><?= nl2br(programmeEscape($weekVoice['summary']??($review===1?$intro:$readings[$review][0]))) ?></p>
        <?php $mediaPosition='middle'; require __DIR__.'/_private/programme-voice-view.php'; ?>
        <p><strong>ลองทำ</strong> · <?= programmeEscape($weekVoice['activity']??$weeks[$review][1]) ?></p>
        <?php $mediaPosition='end'; require __DIR__.'/_private/programme-voice-view.php'; ?>
@@ -239,7 +239,7 @@ if ($ready && $voiceWeek!==null) {
           <button class="action" type="button" data-lesson-read hidden>อ่านสรุปแล้ว</button>
          </details>
         <?php else: [$reading,$prompt,$right,$wrong,$explanation]=$readings[$next]; ?>
-         <details class="programme-reading"><summary>อ่านบทเรียนและแหล่งข้อมูล</summary><p><?= programmeEscape($weekVoice['summary']??$reading) ?></p>
+         <details class="programme-reading"><summary>อ่านบทเรียนและแหล่งข้อมูล</summary><p><?= nl2br(programmeEscape($weekVoice['summary']??$reading)) ?></p>
          <?php if (in_array($next,[3,4],true)): ?><a class="programme-resource" href="https://www.fda.gov/food/nutrition-facts-label/serving-size-nutrition-facts-label">ดูตัวอย่างการอ่านฉลากจาก FDA (ภาษาอังกฤษ)</a>
          <?php elseif ($next===2): ?><a class="programme-resource" href="https://medlineplus.gov/evaluatinghealthinformation.html">อ่านวิธีเช็กข้อมูลสุขภาพ (ภาษาอังกฤษ)</a>
          <?php elseif (in_array($next,[5,7],true)): ?><a class="programme-resource" href="https://medlineplus.gov/talkingwithyourdoctor.html">อ่านวิธีเตรียมคำถามก่อนไปพบแพทย์ (ภาษาอังกฤษ)</a>

@@ -137,7 +137,7 @@ const voiceFallback={
 };
 let voiceCoachRequest;
 const audioUI=(key,homeCard=false,article=false)=>`<section class="${homeCard?'card':'status'} voice-coach" data-voice-coach="${key}" ${article?'data-voice-article hidden':''}>
- <div><strong>${box('sound')} ${homeCard?'ตัวอย่างคำแนะนำ':'Voice Coach : ฟังสิ คุณหมอจะเล่าให้ฟัง'}</strong>
+ <div><div class="voice-coach-heading"><button type="button" class="voice-speaker iconbox" aria-label="ฟังเสียงคำแนะนำ" disabled>${icon('sound')}</button><strong>${homeCard?'ตัวอย่างคำแนะนำ':'Voice Coach : ฟังสิ คุณหมอจะเล่าให้ฟัง'}</strong></div>
  <p data-voice-copy>${voiceFallback[key]??''}</p><audio controls preload="none" hidden aria-label="ฟังคำแนะนำ"></audio>
  <small data-voice-error role="status"></small></div></section>`;
 function loadVoiceCoach(){
@@ -182,12 +182,24 @@ function loadVoiceCoach(){
    if(entry?.display_text)copy.textContent=entry.display_text;
    const audio=card.querySelector('audio');
    if(!hasAudio || audio.hasAttribute('src'))continue;
+   const speaker=card.querySelector('.voice-speaker');
+   const updateSpeaker=()=>{
+    speaker.dataset.playing=String(!audio.paused);
+    speaker.setAttribute('aria-label',audio.paused?'ฟังเสียงคำแนะนำ':'พักเสียงคำแนะนำ');
+   };
+   speaker.addEventListener('click',()=>{
+    if(audio.paused)audio.play().catch(()=>{});
+    else audio.pause();
+   });
+   for(const event of ['play','pause','ended'])audio.addEventListener(event,updateSpeaker);
    audio.addEventListener('error',()=>{
+    speaker.disabled=true;
     audio.hidden=true;
     card.querySelector('[data-voice-error]').textContent='เปิดไฟล์เสียงไม่ได้ อ่านคำแนะนำด้านบนได้ค่ะ';
    },{once:true});
    audio.src=entry.audio_url??('voice-coach.php?audio='+encodeURIComponent(key));
    audio.hidden=false;
+   speaker.disabled=false;
   }
  });
 }
@@ -1464,7 +1476,7 @@ document.addEventListener('click',event=>{
 if(previewSlot && (Object.hasOwn(levels,previewSlot)||knowledge.some(article=>article[0]===previewSlot))){
  document.body.classList.add('voice-preview-page');
  document.addEventListener('click',event=>{
-  if(event.target.closest('a,button')){event.preventDefault();event.stopImmediatePropagation();}
+  if(event.target.closest('a,button:not(.voice-speaker)')){event.preventDefault();event.stopImmediatePropagation();}
  },true);
  if(Object.hasOwn(levels,previewSlot)){
   level=previewSlot;

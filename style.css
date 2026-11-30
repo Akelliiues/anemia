@@ -3044,3 +3044,15 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .voice-public-preview {display:block;width:100%;height:clamp(25rem,70vh,50rem);border:1px solid var(--line);border-radius:.75rem;background:var(--soft-surface);}
 .voice-preview-page .public-header,.voice-preview-page .site-footer,.voice-preview-page .floating-back {display:none;}
 .voice-preview-page #main {width:100%;max-width:none;margin:0;padding:.5rem;}
+
+.voice-coach-heading {display:flex;align-items:center;gap:.65rem;}
+.voice-speaker {flex:none;border:1px solid transparent;}
+.voice-speaker:enabled {cursor:pointer;box-shadow:0 0 .85rem color-mix(in srgb,var(--violet) 28%,transparent);}
+.voice-speaker:enabled:hover,.voice-speaker[data-playing=true] {border-color:var(--violet);}
+.voice-speaker:focus-visible {outline:2px solid var(--violet);outline-offset:3px;}
+@media(prefers-reduced-motion:no-preference) {
+ .voice-speaker:enabled:not([data-playing=true]) {animation:voice-speaker-glow 1.7s ease-in-out 2;}
+}
+@keyframes voice-speaker-glow {
+ 50% {box-shadow:0 0 1.15rem .15rem color-mix(in srgb,var(--violet) 48%,transparent);}
+}

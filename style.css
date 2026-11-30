@@ -2852,7 +2852,12 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .voice-coach-editor > section {min-width:0;border:1px solid var(--line);border-radius:14px;padding:1rem;}
 .voice-coach-editor h2 {margin:0 0 .65rem;font-size:1.125rem;}
 .voice-coach-editor textarea {resize:vertical;}
-.voice-coach-editor form + form {margin-top:.7rem;}
+.voice-editor-actions {display:flex;align-items:center;justify-content:space-between;gap:.35rem;margin-top:.75rem;}
+.voice-editor-actions form {margin:0;}
+.voice-editor-actions .action {white-space:nowrap;}
+@media(max-width:480px) {
+ .voice-editor-actions .action {gap:.3rem;padding-inline:.45rem;font-size:.85rem;}
+}
 .voice-coach-editor form button {justify-self:start;}
 @media(max-width:720px) {.voice-coach-editor {grid-template-columns:1fr;}}
 

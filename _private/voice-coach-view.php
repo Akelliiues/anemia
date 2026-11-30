@@ -58,7 +58,7 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
  <div class="voice-coach-editor">
   <section>
    <h2><?= workspaceIcon('edit') ?> ฉบับร่าง</h2>
-   <form method="post" enctype="multipart/form-data" class="network-form">
+   <form id="voice-draft-form" method="post" enctype="multipart/form-data" class="network-form">
     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
     <?php if ($group==='programme'): ?>
      <?php foreach ($programmeFields as $field=>$label):
@@ -132,14 +132,16 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
      <?php endif; ?>
     </fieldset>
     <?php endif; ?>
-    <button class="action" name="voice_action" value="save"><?= workspaceIcon('save') ?> บันทึกฉบับร่าง</button>
    </form>
-   <?php if ($draft): ?>
-    <form method="post" class="actions">
-     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-     <button class="action primary" name="voice_action" value="publish"><?= workspaceIcon('send') ?> เผยแพร่ฉบับร่างที่บันทึกแล้ว</button>
-    </form>
-   <?php endif; ?>
+   <div class="voice-editor-actions">
+    <button type="submit" form="voice-draft-form" class="action" name="voice_action" value="save"><?= workspaceIcon('save') ?> บันทึกฉบับร่าง</button>
+    <?php if ($draft): ?>
+     <form method="post">
+      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+      <button type="submit" class="action primary" name="voice_action" value="publish" title="เผยแพร่ฉบับร่างที่บันทึกแล้ว"><?= workspaceIcon('send') ?> เผยแพร่</button>
+     </form>
+    <?php endif; ?>
+   </div>
   </section>
   <section>
    <h2><?= workspaceIcon('ready') ?> ฉบับเผยแพร่</h2>

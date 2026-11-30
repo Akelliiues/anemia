@@ -38,7 +38,7 @@ const main=document.querySelector('#main');
 const previewParams=new URLSearchParams(location.search);
 const previewSlot=window.parent!==window?previewParams.get('preview_voice'):null;
 const levels={unknown:['คุณดูคำแนะนำต่อได้เลย','บางเรื่องยังไม่แน่ใจ จึงยังสรุประดับความเสี่ยงไม่ได้ หากนึกออก ค่อยเติมเฉพาะส่วนนั้นได้','book'],low:['คำตอบของคุณบ่งชี้ว่าความเสี่ยงโลหิตจางน้อย','มื้อต่อไปลองเพิ่มผัก และเลือกอาหารที่มีธาตุเหล็ก เช่น เนื้อไม่ติดมันหรือถั่ว หากมีอาการหรือยังเป็นกังวล ปรึกษาหน่วยบริการได้เลย','check'],medium:['ลองทบทวนคำตอบอีกนิดนะคะ','มีบางคำตอบที่ควรดูเพิ่ม ลองตอบอีกมุมได้ หรือเลือกปรึกษาหน่วยบริการเรื่องตรวจเลือดได้เลย','book'],high:['ตรวจเลือดเพื่อให้รู้ชัดขึ้นนะคะ','จากคำตอบของคุณ เราแนะนำให้ตรวจเลือดเพิ่มเติม คุณเลือกสถานที่ตรวจหรือขอให้เจ้าหน้าที่ติดต่อกลับได้ตามที่สะดวก','hospital']};
-let answers=[],originalAnswers=[],bodyMeasurements=null,reviewingMissing=false,multipleSymptoms=false,step=0,level='low',request=null,requestKind=null,requestReceipt=null,stage=0,lessonProgress=0;
+let answers=[],originalAnswers=[],bodyMeasurements=null,reviewingMissing=false,step=0,level='low',request=null,requestKind=null,requestReceipt=null,stage=0,lessonProgress=0;
 let reviewed=false, reviewIndex=null;
 let activityRound=null, activityQueue=Promise.resolve();
 function logActivity(event,outcome=null){
@@ -100,7 +100,7 @@ function set(html,viewKey,preserveScroll=false){
   if(navigationStack.length===64)navigationStack.shift();
   navigationStack.push({...activeView,nodes:[...main.childNodes],dialogId:dialog?.id,scroll:window.scrollY});
  }
- activeView={key,step,reviewingMissing,multipleSymptoms,answers,originalAnswers,bodyMeasurements,reviewed,reviewIndex,level,directoryType,directoryListing,activityRound};
+ activeView={key,step,reviewingMissing,answers,originalAnswers,bodyMeasurements,reviewed,reviewIndex,level,directoryType,directoryListing,activityRound};
  main.querySelectorAll('[data-voice-coach] audio').forEach(audio=>audio.pause());
  main.replaceChildren(template.content);
  loadVoiceCoach();
@@ -116,7 +116,7 @@ function goBack(){
  if(previous.answers!==answers){
   ({answers,originalAnswers,bodyMeasurements}=previous);
  }
- ({step,reviewingMissing,multipleSymptoms,reviewed,reviewIndex,level,directoryType,directoryListing,activityRound}=previous);
+ ({step,reviewingMissing,reviewed,reviewIndex,level,directoryType,directoryListing,activityRound}=previous);
  activeView=previous;
  main.querySelectorAll('[data-voice-coach] audio').forEach(audio=>audio.pause());
  main.replaceChildren(...previous.nodes);
@@ -258,20 +258,18 @@ function optionCard(option,index,selected,symbol,hint,attribute){
  <span class="option-copy"><strong>${option}</strong>${hint?`<small>${hint}</small>`:''}</span>
  <span class="option-state" aria-hidden="true">${icon(selected?'check':'next')}</span></button>`;
 }
-function question(){
+function question(preserveScroll=false){
  const {topic,symbol,cue,prompt,options,multi,measurements}=questions[step];
  const displayStep=step+1+(step>=3?1:0);
  const displayTotal=questions.length+1;
  const selected=multi?(answers[step]??[]):[answers[step]];
- const choosingMultiple=multi&&multipleSymptoms;
  const progressLabel=step===0?'เริ่มกันเลย':step===questions.length-1?'เรื่องสุดท้ายแล้ว':step>=7?'ใกล้ดูผลแล้ว':'ค่อย ๆ ตอบทีละเรื่อง';
  set(panel(`${backRow()}<div class="question-top"><span class="progress-caption">${progressLabel}</span></div>
  <div class="question-progress" role="progressbar" aria-label="ความคืบหน้าการประเมิน" aria-valuemin="0" aria-valuemax="${displayTotal}" aria-valuenow="${displayStep}"><span style="width:${displayStep/displayTotal*100}%"></span></div>
  <div class="question-scene scene-${symbol}"><div class="topic-copy"><span class="question-topic">${icon(symbol)} ${topic}</span><h1 class="title">${prompt}</h1><p>${cue}</p></div><span class="topic-art">${illustration(symbol)}</span></div>
- ${multi?`<button class="action symptom-mode" data-go="multiple-symptoms" aria-pressed="${choosingMultiple}">${icon('pulse')}เลือกหลายอาการ</button>`:''}
  ${measurements?measurementFields():`<div class="question-options">${options.map((option,i)=>optionCard(option,i,selected.includes(i),optionSymbols[step]?.[i]??(i===options.length-1?'?':symbol),optionHints[step]?.[i],'data-answer')).join('')}</div>`}
- ${choosingMultiple?`<button class="action primary" data-go="next-multi" ${selected.length?'':'disabled'}>ไปต่อ ${icon('next')}</button>`:''}
- <aside class="answer-note">${icon('book')} <span>${multi?'เลือกได้หลายอาการ ถ้าจำไม่ได้ เลือกข้อนั้นได้เลย':'ตอบตามที่จำได้ ถ้าไม่แน่ใจใช้ตัวเลือกที่มีได้'}</span></aside>`),`question:${step}:${reviewingMissing}`);
+ ${multi?`<button class="action primary" data-go="next-multi" ${selected.length?'':'disabled'}>ไปต่อ ${icon('next')}</button>`:''}
+ <aside class="answer-note">${icon('book')} <span>${multi?'เลือกได้หลายอาการ ถ้าจำไม่ได้ เลือกข้อนั้นได้เลย':'ตอบตามที่จำได้ ถ้าไม่แน่ใจใช้ตัวเลือกที่มีได้'}</span></aside>`),`question:${step}:${reviewingMissing}`,preserveScroll);
 }
 function assessmentArea(){
  const provinces=[...nationalProvinces].sort((a,b)=>a[1].localeCompare(b[1],'th'));
@@ -1148,11 +1146,11 @@ function answerQuestion(index){
   return;
  }
  if(!questions[step].multi){answers[step]=index;nextQuestion();return;}
- if(!multipleSymptoms||index>=4){answers[step]=[index];nextQuestion();return;}
  const previous=answers[step]??[];
  if(previous.includes(index))answers[step]=previous.filter(item=>item!==index);
- else answers[step]=[...previous.filter(item=>item<4),index];
- question();
+ else answers[step]=index>=4?[index]:[...previous.filter(item=>item<4),index];
+ question(true);
+ main.querySelector(`[data-answer="${index}"]`)?.focus({preventScroll:true});
 }
 const publicData=demoAggregates.map(({region,period,low,medium,high,unknown})=>({
  region,area:regionLabel(region),period,low,medium,high,unknown
@@ -1476,10 +1474,9 @@ document.addEventListener('click',event=>{
   }
   break;
  }
- case 'assessment':if(!activityRound)startActivity();reviewed=false;reviewIndex=null;answers=[];originalAnswers=[];bodyMeasurements=null;reviewingMissing=false;multipleSymptoms=false;request=null;requestKind=null;requestReceipt=null;requestFacilityId=null;stage=0;step=0;question();break;
+ case 'assessment':if(!activityRound)startActivity();reviewed=false;reviewIndex=null;answers=[];originalAnswers=[];bodyMeasurements=null;reviewingMissing=false;request=null;requestKind=null;requestReceipt=null;requestFacilityId=null;stage=0;step=0;question();break;
  case 'skip-measurements':bodyMeasurements=null;answerQuestion(2);break;
- case 'multiple-symptoms':multipleSymptoms=!multipleSymptoms;question();document.querySelector('.symptom-mode')?.focus();break;
- case 'next-multi':if(questions[step].multi&&multipleSymptoms&&answers[step]?.length)nextQuestion();break;
+ case 'next-multi':if(questions[step].multi&&answers[step]?.length)nextQuestion();break;
  case 'result':reviewingMissing=false;originalAnswers.length?result():home();break;case 'restart':restart();break;case 'review':review();break;case 'review-missing':reviewMissing();break;
  case 'learn':learn();break;case 'lesson':lesson();break;
  case 'correct':completeTeamLesson();break;

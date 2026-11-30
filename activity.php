@@ -48,6 +48,23 @@ try {
             VALUES (?,'start',(SELECT code FROM anemia_province WHERE code=?),?)
             ON DUPLICATE KEY UPDATE round_id=round_id");
         $save->execute([$id,$province,date('Y-m-d')]);
+    } elseif ($event==='area') {
+        $db->beginTransaction();
+        $start=$db->prepare("SELECT started_on FROM anemia_draft_activity WHERE round_id=? AND event_name='start' FOR UPDATE");
+        $start->execute([$id]);
+        $startedOn=$start->fetchColumn();
+        $directory=$db->prepare('SELECT code FROM anemia_province WHERE code=?');
+        $directory->execute([$province]);
+        if (!$startedOn || !$directory->fetchColumn()) {
+            $db->rollBack();
+            http_response_code(400);
+            exit;
+        }
+        $db->prepare('UPDATE anemia_draft_activity SET province_code=? WHERE round_id=?')->execute([$province,$id]);
+        $db->prepare("INSERT INTO anemia_draft_activity(round_id,event_name,outcome,province_code,started_on)
+            VALUES (?,'area',?,?,?) ON DUPLICATE KEY UPDATE outcome=VALUES(outcome)")
+            ->execute([$id,$outcome,$province,$startedOn]);
+        $db->commit();
     } else {
         $save = $db->prepare("INSERT IGNORE INTO anemia_draft_activity (round_id,event_name,outcome,province_code,started_on)
             SELECT source.round_id,?,?,source.province_code,source.started_on FROM anemia_draft_activity source

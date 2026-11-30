@@ -40,10 +40,12 @@ function anemiaActivityInput(mixed $input): ?array
     $outcome = $input['outcome'] ?? null;
     $province = $input['province'] ?? null;
     if (!is_string($id) || !preg_match('/^[0-9a-f]{32}$/D',$id)) return null;
-    if (!is_string($event) || !isset(ANEMIA_ACTIVITY_LABELS[$event])) return null;
+    if (!is_string($event) || (!isset(ANEMIA_ACTIVITY_LABELS[$event]) && $event!=='area')) return null;
     if ($province !== null && (!is_string($province) || !preg_match('/^[0-9]{2}$/D',$province))) return null;
     if (in_array($event,['first','review_done'],true)) {
         if (!in_array($outcome,['low','medium','high','unknown'],true)) return null;
+    } elseif ($event==='area') {
+        if ($province===null || !in_array($outcome,['same','different'],true)) return null;
     } elseif ($outcome !== null) return null;
     return [$id,$event,$outcome,$province];
 }

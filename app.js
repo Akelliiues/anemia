@@ -50,7 +50,7 @@ function startActivity(){
  activityRound=null;
  if(!globalThis.crypto?.getRandomValues||!['http:','https:'].includes(location.protocol))return;
  const bytes=crypto.getRandomValues(new Uint8Array(16));
- activityRound={id:Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join(''),province:document.querySelector('#activity-province')?.value||null};
+ activityRound={id:Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join(''),province:null};
  logActivity('start');
 }
 const stageNames=['รอรับเรื่อง','รับเรื่องแล้ว','ยืนยันการตรวจแล้ว'];
@@ -260,17 +260,45 @@ function optionCard(option,index,selected,symbol,hint,attribute){
 }
 function question(){
  const {topic,symbol,cue,prompt,options,multi,measurements}=questions[step];
+ const displayStep=step+1+(step>=3?1:0);
+ const displayTotal=questions.length+1;
  const selected=multi?(answers[step]??[]):[answers[step]];
  const choosingMultiple=multi&&multipleSymptoms;
  const progressLabel=step===0?'เริ่มกันเลย':step===questions.length-1?'เรื่องสุดท้ายแล้ว':step>=7?'ใกล้ดูผลแล้ว':'ค่อย ๆ ตอบทีละเรื่อง';
  set(panel(`${backRow()}<div class="question-top"><span class="progress-caption">${progressLabel}</span></div>
- <div class="question-progress" role="progressbar" aria-label="ความคืบหน้าการประเมิน" aria-valuemin="0" aria-valuemax="${questions.length}" aria-valuenow="${step+1}"><span style="width:${(step+1)/questions.length*100}%"></span></div>
+ <div class="question-progress" role="progressbar" aria-label="ความคืบหน้าการประเมิน" aria-valuemin="0" aria-valuemax="${displayTotal}" aria-valuenow="${displayStep}"><span style="width:${displayStep/displayTotal*100}%"></span></div>
  <div class="question-scene scene-${symbol}"><div class="topic-copy"><span class="question-topic">${icon(symbol)} ${topic}</span><h1 class="title">${prompt}</h1><p>${cue}</p></div><span class="topic-art">${illustration(symbol)}</span></div>
  ${multi?`<button class="action symptom-mode" data-go="multiple-symptoms" aria-pressed="${choosingMultiple}">${icon('pulse')}เลือกหลายอาการ</button>`:''}
  ${measurements?measurementFields():`<div class="question-options">${options.map((option,i)=>optionCard(option,i,selected.includes(i),optionSymbols[step]?.[i]??(i===options.length-1?'?':symbol),optionHints[step]?.[i],'data-answer')).join('')}</div>`}
  ${choosingMultiple?`<button class="action primary" data-go="next-multi" ${selected.length?'':'disabled'}>ไปต่อ ${icon('next')}</button>`:''}
  <aside class="answer-note">${icon('book')} <span>${multi?'เลือกได้หลายอาการ ถ้าจำไม่ได้ เลือกข้อนั้นได้เลย':'ตอบตามที่จำได้ ถ้าไม่แน่ใจใช้ตัวเลือกที่มีได้'}</span></aside>`),`question:${step}:${reviewingMissing}`);
 }
+function assessmentArea(){
+ const provinces=[...nationalProvinces].sort((a,b)=>a[1].localeCompare(b[1],'th'));
+ set(panel(`${backRow()}<div class="question-top"><span class="progress-caption">ข้อ 4 จาก ${questions.length+1}</span></div>
+ <div class="question-progress" role="progressbar" aria-label="ความคืบหน้าการประเมิน" aria-valuemax="${questions.length+1}" aria-valuenow="4"><span style="width:${4/(questions.length+1)*100}%"></span></div>
+ ${pageHeading('map','ปกติคุณอาศัยอยู่จังหวัดไหน?','ใช้สรุปผลตามพื้นที่ ข้อมูลข้อนี้ไม่มีผลต่อคะแนนคัดกรอง')}
+ <form id="assessment-area" class="measurements">
+  <label>จังหวัด<select name="province" required><option value="">เลือกจังหวัด</option>${provinces.map(([code,name])=>`<option value="${code}" ${activityRound?.province===String(code)?'selected':''}>${name}</option>`).join('')}</select></label>
+  <fieldset class="signal-scenarios"><legend>ตรงกับจังหวัดตามทะเบียนบ้านไหม?</legend>
+   ${[['same','ตรงกัน'],['different','คนละจังหวัด']].map(([value,label])=>`<label class="signal-option"><input type="radio" name="match" value="${value}" required ${activityRound?.match===value?'checked':''}><span>${label}</span></label>`).join('')}
+  </fieldset>
+  <button type="submit" class="action primary">ไปต่อ ${icon('next')}</button>
+ </form>`),'assessment-area');
+}
+document.addEventListener('submit',event=>{
+ if(event.target.id!=='assessment-area')return;
+ event.preventDefault();
+ const data=new FormData(event.target);
+ const province=data.get('province'),match=data.get('match');
+ if(!nationalProvinces.some(([code])=>String(code)===province)||!['same','different'].includes(match))return;
+ if(activityRound){
+  activityRound={...activityRound,province,match};
+  logActivity('area',match);
+ }
+ step=3;
+ question();
+});
 function measurementFields(){
  return `<form id="measurements" class="measurements" novalidate>
  <div class="measurement-grid">
@@ -365,7 +393,7 @@ const signalScenarios={
 function signalDemo(group){
  activityRound=null;
  set(panel(`${backRow()}${pageHeading('history','ก่อนเริ่ม มาลองดูตัวอย่างกัน','คำตอบในหน้านี้ใช้ทดลองการแนะนำขั้นตอนถัดไป',assessmentGroups[group])}
- <label>จังหวัด (ไม่จำเป็น)<select id="activity-province"><option value="">ไม่ระบุจังหวัด</option>${[...nationalProvinces].sort((a,b)=>a[1].localeCompare(b[1],'th')).map(([code,name])=>`<option value="${code}">${name}</option>`).join('')}</select></label>
+
  <fieldset class="signal-scenarios">
   <legend>ในเรื่องสมมตินี้ เจ้าหน้าที่แนะนำให้ไปตรวจเมื่อไหร่?</legend>
   ${Object.entries(signalScenarios).map(([value,scenario])=>`<label class="signal-option"><input type="radio" name="signal-scenario" value="${value}"><span>${scenario.label}</span></label>`).join('')}
@@ -1108,6 +1136,7 @@ function classify(){
 function nextQuestion(){
  if(reviewingMissing){reviewingMissing=false;classify();return;}
  logActivity('step_'+(step+1));
+ if(step===2){assessmentArea();return;}
  if(step<questions.length-1){step++;question();return;}
  originalAnswers=structuredClone(answers);
  classify();

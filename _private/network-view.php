@@ -103,7 +103,7 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
  <?php if ($isAdmin && $bookingTab): $trialEnabled=anemiaBookingTrialEnabled($db); ?>
   <form method="post" class="actions network-trial-actions">
    <input type="hidden" name="csrf" value="<?= esc($token) ?>"><input type="hidden" name="network_action" value="booking-trial">
-   <button class="action<?= $trialEnabled?'':' primary' ?>" name="trial_enabled" value="<?= $trialEnabled?'0':'1' ?>"><?= workspaceIcon('power') ?> <?= $trialEnabled?'ปิดทดลองจอง':'เปิดทดลองจอง' ?></button>
+   <button class="action" name="trial_enabled" value="<?= $trialEnabled?'0':'1' ?>"><?= workspaceIcon('power') ?> <?= $trialEnabled?'ปิดทดลองจอง':'เปิดทดลองจอง' ?></button>
    <a class="action" href="dashboard.php?view=contact-queue&amp;demo=1"><?= workspaceIcon('history') ?> เปิดคิวทดสอบ</a>
   </form>
  <?php endif; ?>

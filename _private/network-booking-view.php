@@ -97,13 +97,16 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
 <div class="booking-table-frame"><table class="admin-table booking-table">
  <thead><tr><th scope="col">หน่วยบริการ</th><th scope="col">จังหวัด / อำเภอ</th><th scope="col">แม่ข่าย</th><th scope="col">ช่องทาง</th><th scope="col">ตั้งค่าเพิ่มเติม</th><th scope="col">รับจองออนไลน์</th></tr></thead>
  <tbody><?php foreach ($facilities as $facility):
+  $displayName=$facility['kind']==='primary'
+      ?preg_replace('/^โรงพยาบาลส่งเสริมสุขภาพตำบล\s*/u','รพ.สต. ',$facility['name'])
+      :$facility['name'];
   $flags=anemiaBookingFlags($facility,date('Y-m-d'));
   $channels=array_filter(['ขอนัดตรวจ'=>$flags['appointment'],'ติดต่อกลับ'=>$flags['callback']]);
   $enabled=(bool)$channels;
   $unmatched=$facility['facility_key']===anemiaUnmatchedFacilityKey($facility['code']);
   $canEdit=!$ownFacility || $facility['code']===$grant['scope_code'];
  ?><tr>
-  <th scope="row"><?= esc($facility['name']) ?><br><small><?= $facility['kind']==='primary'?'รพ.สต.':'โรงพยาบาล' ?> · <?= esc($facility['code']) ?></small></th>
+  <th scope="row"><?= esc($displayName) ?><br><small><?= esc($facility['code']) ?></small></th>
   <td><?= esc($provinceNames[substr($facility['district'],0,2)]??'ไม่พบจังหวัด') ?><br><small><?= esc($districtLabel($facility['district'])) ?></small></td>
   <td data-booking-hub><?= $facility['kind']==='primary'?esc($facility['hub_name']??'รอกำหนดแม่ข่าย'):'—' ?></td>
   <td data-booking-channels><?= $unmatched?'รอจับคู่สารบบหน้าบ้าน':($flags['paused']?'พักรับชั่วคราว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง')) ?></td>

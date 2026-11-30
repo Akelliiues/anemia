@@ -103,15 +103,14 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
   $flags=anemiaBookingFlags($facility,date('Y-m-d'));
   $channels=array_filter(['ขอนัดตรวจ'=>$flags['appointment'],'ติดต่อกลับ'=>$flags['callback']]);
   $enabled=!empty($facility['appointment']) || !empty($facility['callback']);
-  $waitingOwner=$enabled && !$facility['queue_owner'];
-  $bookingLabel=$waitingOwner?'รอผู้รับผิดชอบคิว':($flags['paused']?'พักรับชั่วคราว':($channels?'รับจองออนไลน์ได้':'รับจองออนไลน์ไม่ได้'));
+  $bookingLabel=$flags['paused']?'พักรับชั่วคราว':($channels?'รับจองออนไลน์ได้':'รับจองออนไลน์ไม่ได้');
   $unmatched=$facility['facility_key']===anemiaUnmatchedFacilityKey($facility['code']);
   $canEdit=!$ownFacility || $facility['code']===$grant['scope_code'];
  ?><tr>
   <th scope="row"><?= esc($displayName) ?><br><small><?= esc($facility['code']) ?></small></th>
   <td><?= esc($provinceNames[substr($facility['district'],0,2)]??'ไม่พบจังหวัด') ?><br><small><?= esc($districtLabel($facility['district'])) ?></small></td>
   <td data-booking-hub><?= $facility['kind']==='primary'?esc($facility['hub_name']??'รอกำหนดแม่ข่าย'):($facility['main_hospital']?'แม่ข่ายอำเภอ':'—') ?></td>
-  <td data-booking-channels><?= $unmatched?'รอจับคู่สารบบหน้าบ้าน':($flags['paused']?'พักรับชั่วคราว':($waitingOwner?'ตั้งค่าเปิดรับแล้ว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง'))) ?></td>
+  <td data-booking-channels><?= $unmatched?'รอจับคู่สารบบหน้าบ้าน':($flags['paused']?'พักรับชั่วคราว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง')) ?></td>
   <td class="booking-settings-cell"><?php if ($canEdit && $unmatched): ?>
    <a class="action" href="dashboard.php?<?= esc(http_build_query($bookingFilters+['booking_page'=>$bookingPage,'booking_match'=>$facility['code']])) ?>#booking-match-heading"><?= workspaceIcon('link') ?> จับคู่</a>
   <?php endif; ?>
@@ -119,7 +118,6 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    <button type="button" class="action booking-settings-trigger" aria-haspopup="dialog"
     data-kind="<?= esc($facility['kind']) ?>" data-unmatched="<?= $unmatched?'1':'0' ?>"
     data-hub-role="<?= $ownFacility?'0':'1' ?>" data-district-hub="<?= $facility['main_hospital']?'1':'0' ?>" data-custom-hub="<?= $facility['hub']!==null?'1':'0' ?>"
-    data-owners="<?= esc($facility['queue_owner_names']??'') ?>"
     data-queue-url="<?= $canQueue && !$unmatched?'dashboard.php?view=contact-queue&amp;queue_facility='.esc($facility['code']):'' ?>"
     data-facility="<?= esc($facility['code']) ?>" data-name="<?= esc($facility['name']) ?>"
     data-appointment="<?= $facility['appointment']?'1':'0' ?>" data-callback="<?= $facility['callback']?'1':'0' ?>"
@@ -182,15 +180,7 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
     </select></label>
    </div>
   </fieldset>
-  <details class="booking-owner-tools">
-   <summary><?= workspaceIcon('users') ?> ผู้รับผิดชอบคิว</summary>
-   <p class="notice" data-booking-owners></p>
-   <div class="booking-owner-controls" data-booking-owner-controls>
-    <label>ชื่อบัญชีเจ้าหน้าที่<input name="owner_username" maxlength="40" autocomplete="off"></label>
-    <button class="action" type="submit" name="network_action" value="queue-owner" formnovalidate><?= workspaceIcon('person') ?> กำหนดผู้รับผิดชอบ</button>
-   </div>
-   <a class="action" data-booking-open-queue hidden><?= workspaceIcon('next') ?> เปิดคิวของหน่วยนี้</a>
-  </details>
+  <div><a class="action" data-booking-open-queue hidden><?= workspaceIcon('next') ?> เปิดคิวของหน่วยนี้</a></div>
   <div class="booking-settings-footer">
    <small>คำขอเดิมที่ยังเปิด <span data-booking-requests></span> รายการ</small>
    <button class="action primary" type="submit" name="network_action" value="booking"><?= workspaceIcon('save') ?> บันทึก</button>
@@ -219,7 +209,6 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
   const {resume,resume_day:day,resume_month:month,resume_year:year}=form.elements;
   for(const field of [day,month,year])field.addEventListener('change',()=>day.setCustomValidity(''));
   form.addEventListener('submit',event=>{
-   if(event.submitter?.value==='queue-owner')return;
    day.setCustomValidity('');
    const parts=[year.value,month.value,day.value];
    if(parts.every(value=>!value)){resume.value='';return;}
@@ -264,12 +253,7 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    day.value=savedDay?String(Number(savedDay)):'';
    day.setCustomValidity('');
    form.querySelector('[data-booking-name]').textContent=button.dataset.name;
-   const owners=form.querySelector('.booking-owner-tools');
-   owners.open=!button.dataset.owners && canSetHub;
-   owners.querySelector('[data-booking-owners]').textContent=button.dataset.owners||'ยังไม่มีผู้รับผิดชอบคิว';
-   owners.querySelector('[data-booking-owner-controls]').hidden=!canSetHub;
-   form.elements.owner_username.value='';
-   const queueLink=owners.querySelector('[data-booking-open-queue]');
+   const queueLink=form.querySelector('[data-booking-open-queue]');
    queueLink.hidden=!button.dataset.queueUrl;
    if(button.dataset.queueUrl)queueLink.href=button.dataset.queueUrl;
    form.querySelector('[data-booking-requests]').textContent=button.dataset.requests;
@@ -301,13 +285,13 @@ $matchingUrl=static fn(string $code): string=>'dashboard.php?'.http_build_query(
    const enabled=data.enabled;
    button.setAttribute('aria-checked',String(enabled));
    button.value=enabled?'0':'1';
-   button.querySelector('[data-booking-label]').textContent=enabled?(data.ready?'รับจองออนไลน์ได้':'รอผู้รับผิดชอบคิว'):'รับจองออนไลน์ไม่ได้';
+   button.querySelector('[data-booking-label]').textContent=enabled?'รับจองออนไลน์ได้':'รับจองออนไลน์ไม่ได้';
    const row=form.closest('tr');
    const settings=row.querySelector('.booking-settings-trigger');
    settings.dataset.appointment=enabled?'1':'0';
    settings.dataset.callback=data.callback?'1':'0';
    settings.dataset.resume='';
-   row.querySelector('[data-booking-channels]').textContent=enabled?(data.ready?(data.callback?'ขอนัดตรวจ · ติดต่อกลับ':'ขอนัดตรวจ'):'ตั้งค่าเปิดรับแล้ว'):'ติดต่อหน่วยบริการโดยตรง';
+   row.querySelector('[data-booking-channels]').textContent=enabled?(data.callback?'ขอนัดตรวจ · ติดต่อกลับ':'ขอนัดตรวจ'):'ติดต่อหน่วยบริการโดยตรง';
    feedback.textContent=data.message;
   }catch(error){
    feedback.textContent=error.message;

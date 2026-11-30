@@ -396,7 +396,6 @@ try {
             if ($toggleAction && !in_array($toggleValue,['0','1'],true)) { http_response_code(400); exit; }
             $trialAction=$_POST['network_action']==='booking-trial';
             $matchAction=$_POST['network_action']==='directory-match';
-            $ownerAction=$_POST['network_action']==='queue-owner';
             $trialEnabled=$_POST['trial_enabled']??null;
             if ($trialAction && (!$isAdmin || !in_array($trialEnabled,['0','1'],true))) {
                 http_response_code(403); exit('ไม่มีสิทธิ์ตั้งค่าโหมดทดลองจอง');
@@ -416,12 +415,11 @@ try {
                     $_SESSION['network_notice']=$bookingAction?anemiaSaveBooking($db,$isAdmin,$grant,$staff,$_POST,$toggleAction?$toggleValue==='1':null):anemiaSaveNetwork($db,$isAdmin,$grant,$staff,$_POST);
                 }
                 if ($toggleAction) {
-                    $query=$db->prepare("SELECT b.callback,".anemiaBookingOwnerSql()." AS queue_owner FROM anemia_network_booking b
-                        JOIN anemia_network_facility f ON f.code=b.facility_code WHERE b.facility_code=?");
+                    $query=$db->prepare('SELECT callback FROM anemia_network_booking WHERE facility_code=?');
                     $query->execute([$_POST['facility']]);
-                    $toggleState=$query->fetch(PDO::FETCH_ASSOC);
+                    $toggleCallback=(bool)$query->fetchColumn();
                 }
-                usageAuditWrite($db,$identity,'data-change','network-'.$_POST['network_action'],null,(($toggleAction||$matchAction||$ownerAction))?$_POST['facility']:null);
+                usageAuditWrite($db,$identity,'data-change','network-'.$_POST['network_action'],null,($toggleAction||$matchAction)?$_POST['facility']:null);
                 $db->commit();
                 $networkSaved=true;
             } catch (DomainException | PDOException $error) {
@@ -433,19 +431,19 @@ try {
                 header('Content-Type: application/json; charset=UTF-8');
                 header('Cache-Control: no-store');
                 http_response_code($networkSaved?200:422);
-                echo json_encode(['message'=>$_SESSION['network_notice'],'enabled'=>$toggleValue==='1','callback'=>!empty($toggleState['callback']),'ready'=>!empty($toggleState['queue_owner'])],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+                echo json_encode(['message'=>$_SESSION['network_notice'],'enabled'=>$toggleValue==='1','callback'=>$toggleCallback??false],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
                 unset($_SESSION['network_notice']);
                 exit;
             }
             $district=$_GET['district']??'';
-            $back=['view'=>'network']+($bookingAction||$trialAction||$matchAction||$ownerAction?['network_tab'=>'booking']:[]);
+            $back=['view'=>'network']+($bookingAction||$trialAction||$matchAction?['network_tab'=>'booking']:[]);
             if (is_string($district) && preg_match('/^\d{4}$/D',$district)) $back['district']=$district;
             $bookingProvince=$_GET['booking_province']??'';
             if (is_string($bookingProvince) && preg_match('/^\d{2}$/D',$bookingProvince)) $back['booking_province']=$bookingProvince;
             $networkRegion=$_GET['network_region']??'';
             if (is_string($networkRegion) && preg_match('/^(?:[1-9]|1[0-3])$/D',$networkRegion)) $back['network_region']=$networkRegion;
             foreach (['booking_search','booking_type','booking_status','booking_page','booking_match_state'] as $filter) {
-                if (($bookingAction||$matchAction||$ownerAction) && is_string($_GET[$filter]??null)) $back[$filter]=$_GET[$filter];
+                if (($bookingAction||$matchAction) && is_string($_GET[$filter]??null)) $back[$filter]=$_GET[$filter];
             }
             if ($matchAction) {
                 $matchCode=$networkSaved?($_POST['next_match']??null):($_POST['facility']??null);
@@ -1063,7 +1061,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v218">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v219">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>

@@ -72,17 +72,14 @@ if ($bookingTab?($ownFacility || $provinceFilter!==''):$districtFilter!=='') {
         }
         if ($bookingMatchState==='pending') $where.=" AND f.facility_key=SHA2(CONCAT('hcode-unmatched:',f.code),256)";
         if ($bookingStatus!=='') {
-            $online="(".anemiaBookingOwnerSql()." AND (f.kind='hospital' OR ".anemiaEffectiveHub('f')." IS NOT NULL)
+            $online="((f.kind='hospital' OR ".anemiaEffectiveHub('f')." IS NOT NULL)
                 AND (COALESCE(b.appointment,0)=1 OR COALESCE(b.callback,0)=1)
                 AND (b.paused_until IS NULL OR b.paused_until<=?))";
             $where.=' AND '.($bookingStatus==='off'?'NOT ':'').$online;
             $params[]=date('Y-m-d');
         }
     }
-    $bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at,'.anemiaBookingOwnerSql()." AS queue_owner,
-        (SELECT GROUP_CONCAT(g.username ORDER BY g.username SEPARATOR ', ') FROM anemia_network_grant g
-         JOIN anemia_staff s ON s.username=g.username AND s.enabled=1 AND s.role<>'school_teacher'
-         WHERE g.scope_kind='facility' AND g.scope_code=f.code) AS queue_owner_names":'';
+    $bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at':'';
     $bookingJoin=$bookingTab?' LEFT JOIN anemia_network_booking b ON b.facility_code=f.code':'';
     $limit=$bookingTab?' LIMIT 51 OFFSET '.(($bookingPage-1)*50):'';
     $query=$db->prepare("SELECT f.code,f.facility_key,f.name,f.kind,f.district,f.hub,f.main_hospital,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,

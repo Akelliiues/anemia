@@ -76,7 +76,14 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
     <label>ไฟล์เสียง MP3 (ไม่เกิน 2 MB)<input type="file" name="audio" accept="audio/mpeg,.mp3"></label>
     <?php if (!empty($draft['has_audio'])): ?>
      <audio controls preload="none" src="dashboard.php?view=voice-coach&amp;slot=<?= esc($slot) ?>&amp;draft_audio=1" aria-label="ฟังไฟล์ฉบับร่าง"></audio>
-     <label><span><input type="checkbox" name="remove_audio" value="1"> นำเสียงออกจากฉบับร่าง</span></label>
+     <label class="voice-media-choice">
+      <input type="checkbox" name="remove_audio" value="1">
+      <span class="voice-media-button voice-remove-audio">
+       <?= workspaceIcon('sound') ?>
+       <span>นำเสียงออกจากฉบับร่าง</span>
+       <span class="voice-media-check" aria-hidden="true"><?= workspaceIcon('check') ?></span>
+      </span>
+     </label>
     <?php endif; ?>
     <?php if (anemiaVoiceSupportsVideo($slot)): ?>
     <fieldset class="voice-knowledge-media">
@@ -88,9 +95,14 @@ $resultLabels=['low'=>'ดูแลต่อเนื่อง','medium'=>'ม�
      ?>
      <fieldset class="voice-video-source">
       <legend>แหล่งวิดีโอ</legend>
-      <?php foreach (['none'=>'ไม่มีวิดีโอ','link'=>'แนบลิงก์','upload'=>'อัปโหลด MP4'] as $source=>$label): ?>
-       <label><input type="radio" name="video_source" value="<?= esc($source) ?>" <?= $videoSource===$source?'checked':'' ?>><?= esc($label) ?></label>
-      <?php endforeach; ?>
+      <div class="voice-video-options">
+       <?php foreach (['none'=>['ไม่มีวิดีโอ','close'],'link'=>['แนบลิงก์','link'],'upload'=>['อัปโหลด MP4','upload']] as $source=>[$label,$icon]): ?>
+        <label class="voice-media-choice">
+         <input type="radio" name="video_source" value="<?= esc($source) ?>" <?= $videoSource===$source?'checked':'' ?>>
+         <span class="voice-media-button"><?= workspaceIcon($icon) ?> <span><?= esc($label) ?></span></span>
+        </label>
+       <?php endforeach; ?>
+      </div>
      </fieldset>
      <label class="voice-video-link">ลิงก์วิดีโอ MP4<input type="text" name="video_url" maxlength="2048" value="<?= esc($uploadedVideo?'':$draftVideo) ?>" placeholder="12weeks/week_01.mp4"><small>ใช้ลิงก์ HTTPS โดยตรงหรือพาธไฟล์ในระบบ</small></label>
      <label class="voice-video-upload">ไฟล์ MP4<input type="file" name="video_file" accept="video/mp4,.mp4"><small><?= $uploadedVideo?'มีไฟล์อยู่แล้ว เลือกไฟล์ใหม่เพื่อแทนที่':'ขนาดไม่เกิน 50 MB หรือตามข้อจำกัดของโฮสต์' ?></small></label>

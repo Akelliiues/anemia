@@ -3013,8 +3013,20 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .voice-knowledge-media legend {font-weight:700;padding-inline:.3rem;}
 
 .voice-video-source,.voice-position-picker {min-width:0;padding:0;border:0;margin:0;}
-.voice-video-source {display:flex;flex-wrap:wrap;gap:.35rem .8rem;}
-.voice-video-source label {display:inline-flex;align-items:center;gap:.35rem;}
+.voice-video-options {display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.3rem;}
+.voice-media-choice {position:relative;min-width:0;cursor:pointer;}
+.network-form .voice-media-choice > input {position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;clip-path:inset(50%);}
+.voice-media-button {display:flex;align-items:center;gap:.45rem;min-height:44px;padding:.4rem .65rem;border:1px solid var(--line);border-radius:.65rem;background:var(--soft-surface);color:var(--muted);font-size:.875rem;font-weight:650;line-height:1.3;}
+.voice-media-button svg {width:1rem;height:1rem;flex:none;}
+.voice-video-options .voice-media-button {justify-content:center;white-space:nowrap;}
+.voice-media-choice:hover .voice-media-button {border-color:var(--violet);}
+.voice-media-choice > input:focus-visible + .voice-media-button {outline:2px solid var(--violet);outline-offset:2px;}
+.voice-media-choice > input:checked + .voice-media-button {border-color:var(--violet);background:var(--soft-active);color:var(--violet);}
+.voice-media-choice > input:checked + .voice-remove-audio {border-color:#be5275;background:color-mix(in srgb,#be5275 13%,var(--soft-surface));color:var(--ink);}
+.voice-media-check {display:grid;place-items:center;margin-inline-start:auto;width:1.1rem;height:1.1rem;flex:none;border:1px solid var(--line);border-radius:.3rem;}
+.voice-media-check svg {visibility:hidden;width:.8rem;height:.8rem;}
+.voice-media-choice > input:checked + .voice-remove-audio .voice-media-check {background:#9b3155;border-color:#9b3155;color:#fff;}
+.voice-media-choice > input:checked + .voice-remove-audio .voice-media-check svg {visibility:visible;}
 .voice-knowledge-media:not(:has([name=video_source][value=link]:checked)) .voice-video-link,
 .voice-knowledge-media:not(:has([name=video_source][value=upload]:checked)) .voice-video-upload,
 .voice-knowledge-media:has([name=video_source][value=none]:checked) .voice-video-position {display:none;}

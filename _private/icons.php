@@ -21,6 +21,8 @@ function workspaceIcon(string $name): string
         'back' => '<path d="M19 12H5m6 6-6-6 6-6"/>',
         'filter' => '<path d="M3 5h18l-7 8v5l-4 2v-7z"/>',
         'print' => '<path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z"/>',
+        'link' => '<path d="M10 13a4 4 0 0 0 6 .4l4-4a4 4 0 0 0-5.7-5.7L12 6m2 5a4 4 0 0 0-6-.4l-4 4a4 4 0 0 0 5.7 5.7L12 18"/>',
+        'upload' => '<path d="M12 16V4m-4 4 4-4 4 4M5 17v4h14v-4"/>',
         'download' => '<path d="M12 3v12m-4-4 4 4 4-4M5 17v4h14v-4"/>',
         'close' => '<path d="m6 6 12 12M18 6 6 18"/>',
         'school' => '<path d="M3 10l9-6 9 6M5 9v11h14V9M3 20h18m-11 0v-5h4v5"/><circle cx="12" cy="10" r="1"/>',

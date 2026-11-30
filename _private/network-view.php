@@ -24,14 +24,54 @@ if ($bookingTab && !$ownFacility && $provinceCodes) {
 if (!is_string($provinceFilter) || !isset($bookingProvinces[$provinceFilter])) $provinceFilter='';
 if ($provinceFilter!=='') $districts=array_values(array_filter($districts,static fn(string $district): bool=>str_starts_with($district,$provinceFilter)));
 if (!in_array($districtFilter,$districts,true)) $districtFilter=$bookingTab && count($districts)>1?'':($districts[0]??'');
-$bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at,'.anemiaBookingOwnerSql().' AS queue_owner':'';
-$bookingJoin=$bookingTab?' LEFT JOIN anemia_network_booking b ON b.facility_code=f.code':'';
-$query=$db->prepare("SELECT f.code,f.name,f.kind,f.hub,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
- (SELECT COUNT(*) FROM anemia_contact_queue q WHERE q.facility_key=f.facility_key AND q.state<>'closed') AS open_requests
- FROM anemia_network_facility f LEFT JOIN anemia_network_facility h ON h.code=".anemiaEffectiveHub('f')."
- $bookingJoin WHERE $networkScope AND f.district=? ORDER BY f.name,f.code");
-$query->execute([...$networkParams,$districtFilter]);
-$facilities=$query->fetchAll(PDO::FETCH_ASSOC);
+$bookingSearch=is_string($_GET['booking_search']??null)?trim($_GET['booking_search']):'';
+if (strlen($bookingSearch)>240) $bookingSearch='';
+$bookingType=in_array($_GET['booking_type']??null,['hospital','primary'],true)?$_GET['booking_type']:'';
+$bookingStatus=in_array($_GET['booking_status']??null,['on','off'],true)?$_GET['booking_status']:'';
+$bookingPage=filter_input(INPUT_GET,'booking_page',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
+$bookingHasNext=false;
+$facilities=[];
+if (!$bookingTab || $ownFacility || $provinceFilter!=='') {
+    $where=$networkScope;
+    $params=$networkParams;
+    if (!$bookingTab || $districtFilter!=='') {
+        $where.=' AND f.district=?';
+        $params[]=$districtFilter;
+    }
+    if ($bookingTab) {
+        if ($provinceFilter!=='') {
+            $where.=' AND f.district LIKE ?';
+            $params[]=$provinceFilter.'%';
+        }
+        if ($bookingSearch!=='') {
+            $where.=" AND (f.name LIKE ? ESCAPE '!' OR f.code LIKE ? ESCAPE '!')";
+            $term='%'.strtr($bookingSearch,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+            array_push($params,$term,$term);
+        }
+        if ($bookingType!=='') {
+            $where.=' AND f.kind=?';
+            $params[]=$bookingType;
+        }
+        if ($bookingStatus!=='') {
+            $online="(".anemiaBookingOwnerSql()." AND (f.kind='hospital' OR ".anemiaEffectiveHub('f')." IS NOT NULL)
+                AND (COALESCE(b.appointment,0)=1 OR COALESCE(b.callback,0)=1)
+                AND (b.paused_until IS NULL OR b.paused_until<=?))";
+            $where.=' AND '.($bookingStatus==='off'?'NOT ':'').$online;
+            $params[]=date('Y-m-d');
+        }
+    }
+    $bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at,'.anemiaBookingOwnerSql().' AS queue_owner':'';
+    $bookingJoin=$bookingTab?' LEFT JOIN anemia_network_booking b ON b.facility_code=f.code':'';
+    $limit=$bookingTab?' LIMIT 51 OFFSET '.(($bookingPage-1)*50):'';
+    $query=$db->prepare("SELECT f.code,f.name,f.kind,f.hub,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
+      (SELECT COUNT(*) FROM anemia_contact_queue q WHERE q.facility_key=f.facility_key AND q.state<>'closed') AS open_requests
+      FROM anemia_network_facility f LEFT JOIN anemia_network_facility h ON h.code=".anemiaEffectiveHub('f')."
+      $bookingJoin WHERE $where ORDER BY f.name,f.code$limit");
+    $query->execute($params);
+    $facilities=$query->fetchAll(PDO::FETCH_ASSOC);
+    $bookingHasNext=$bookingTab && count($facilities)>50;
+    if ($bookingHasNext) array_pop($facilities);
+}
 $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility['kind']==='hospital'),'name','code');
 ?>
 <section class="card admin-report stack network-panel">
@@ -87,9 +127,18 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
   <input type="hidden" name="view" value="network">
   <?php if ($bookingTab): ?><input type="hidden" name="network_tab" value="booking"><?php endif; ?>
   <?php if ($bookingProvinces): ?><label>จังหวัด<select name="booking_province" onchange="this.form.elements.district.value='';this.form.submit()">
-   <option value="">ทุกจังหวัดตามสิทธิ์</option><?php foreach ($bookingProvinces as $code=>$name): ?><option value="<?= esc((string)$code) ?>" <?= (string)$code===$provinceFilter?'selected':'' ?>><?= esc($name) ?></option><?php endforeach; ?>
+   <option value="">เลือกจังหวัด</option><?php foreach ($bookingProvinces as $code=>$name): ?><option value="<?= esc((string)$code) ?>" <?= (string)$code===$provinceFilter?'selected':'' ?>><?= esc($name) ?></option><?php endforeach; ?>
   </select></label><?php endif; ?>
-  <label>อำเภอ<select name="district" <?= !$bookingTab?'required':'' ?>><?php if ($bookingTab): ?><option value="">เลือกอำเภอ</option><?php endif; ?><?php foreach ($districts as $district): ?><option <?= $district===$districtFilter?'selected':'' ?>><?= esc($district) ?></option><?php endforeach; ?></select></label>
+  <label>อำเภอ<select name="district" <?= !$bookingTab?'required':'' ?>><?php if ($bookingTab): ?><option value="">ทุกอำเภอ</option><?php endif; ?><?php foreach ($districts as $district): ?><option <?= $district===$districtFilter?'selected':'' ?>><?= esc($district) ?></option><?php endforeach; ?></select></label>
+  <?php if ($bookingTab): ?>
+   <label>ค้นหาหน่วยบริการ<input type="search" name="booking_search" maxlength="80" value="<?= esc($bookingSearch) ?>" placeholder="ชื่อหรือรหัสหน่วยบริการ"></label>
+   <label>ประเภท<select name="booking_type">
+    <?php foreach ([''=>'ทุกประเภท','hospital'=>'โรงพยาบาล','primary'=>'รพ.สต.'] as $key=>$label): ?><option value="<?= esc($key) ?>" <?= $bookingType===$key?'selected':'' ?>><?= esc($label) ?></option><?php endforeach; ?>
+   </select></label>
+   <label>สถานะ<select name="booking_status">
+    <?php foreach ([''=>'ทุกสถานะ','on'=>'รับจองออนไลน์ได้','off'=>'รับจองออนไลน์ไม่ได้'] as $key=>$label): ?><option value="<?= esc($key) ?>" <?= $bookingStatus===$key?'selected':'' ?>><?= esc($label) ?></option><?php endforeach; ?>
+   </select></label>
+  <?php endif; ?>
   <button type="submit" class="action"><?= workspaceIcon('map') ?>แสดงหน่วยบริการ</button>
  </form>
  <?php if ($bookingTab): ?>

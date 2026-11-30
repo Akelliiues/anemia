@@ -339,7 +339,10 @@ try {
         }
         if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['network_action'])) {
             if (!is_string($_POST['csrf']??null) || !hash_equals($token,$_POST['csrf'])) { http_response_code(403); exit('คำขอหมดอายุ'); }
-            $bookingAction=$_POST['network_action']==='booking';
+            $toggleAction=$_POST['network_action']==='booking-toggle';
+            $bookingAction=$toggleAction || $_POST['network_action']==='booking';
+            $toggleValue=$_POST['booking_enabled']??null;
+            if ($toggleAction && !in_array($toggleValue,['0','1'],true)) { http_response_code(400); exit; }
             $trialAction=$_POST['network_action']==='booking-trial';
             $trialEnabled=$_POST['trial_enabled']??null;
             if ($trialAction && (!$isAdmin || !in_array($trialEnabled,['0','1'],true))) {
@@ -355,19 +358,37 @@ try {
                         ->execute([(int)$trialEnabled,$staff]);
                     $_SESSION['network_notice']=$trialEnabled==='1'?'เปิดทดลองจองโรงพยาบาลแล้ว':'ปิดทดลองจองโรงพยาบาลแล้ว';
                 } else {
-                    $_SESSION['network_notice']=$bookingAction?anemiaSaveBooking($db,$isAdmin,$grant,$staff,$_POST):anemiaSaveNetwork($db,$isAdmin,$grant,$staff,$_POST);
+                    $_SESSION['network_notice']=$bookingAction?anemiaSaveBooking($db,$isAdmin,$grant,$staff,$_POST,$toggleAction?$toggleValue==='1':null):anemiaSaveNetwork($db,$isAdmin,$grant,$staff,$_POST);
                 }
-                usageAuditWrite($db,$identity,'data-change','network-'.$_POST['network_action']);
+                if ($toggleAction) {
+                    $query=$db->prepare('SELECT callback FROM anemia_network_booking WHERE facility_code=?');
+                    $query->execute([$_POST['facility']]);
+                    $toggleCallback=(bool)$query->fetchColumn();
+                }
+                usageAuditWrite($db,$identity,'data-change','network-'.$_POST['network_action'],null,$toggleAction?$_POST['facility']:null);
                 $db->commit();
+                $networkSaved=true;
             } catch (DomainException | PDOException $error) {
                 $db->rollBack();
+                $networkSaved=false;
                 $_SESSION['network_notice']=$error instanceof DomainException ? $error->getMessage() : 'บันทึกไม่ได้ กรุณาตรวจรหัสหน่วยหรือรายการที่ซ้ำ';
+            }
+            if ($toggleAction && ($_SERVER['HTTP_ACCEPT']??'')==='application/json') {
+                header('Content-Type: application/json; charset=UTF-8');
+                header('Cache-Control: no-store');
+                http_response_code($networkSaved?200:422);
+                echo json_encode(['message'=>$_SESSION['network_notice'],'enabled'=>$toggleValue==='1','callback'=>$toggleCallback??false],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+                unset($_SESSION['network_notice']);
+                exit;
             }
             $district=$_GET['district']??'';
             $back=['view'=>'network']+($bookingAction||$trialAction?['network_tab'=>'booking']:[]);
             if (is_string($district) && preg_match('/^\d{4}$/D',$district)) $back['district']=$district;
             $bookingProvince=$_GET['booking_province']??'';
             if (($bookingAction||$trialAction) && is_string($bookingProvince) && preg_match('/^\d{2}$/D',$bookingProvince)) $back['booking_province']=$bookingProvince;
+            foreach (['booking_search','booking_type','booking_status','booking_page'] as $filter) {
+                if ($bookingAction && is_string($_GET[$filter]??null)) $back[$filter]=$_GET[$filter];
+            }
             header('Location: dashboard.php?'.http_build_query($back),true,303); exit;
         }
         $networkNotice=$_SESSION['network_notice']??'';
@@ -974,7 +995,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v206">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v208">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>

@@ -3068,3 +3068,14 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .voice-audio-pending,.voice-video-pending {display:none;}
 .voice-draft-audio:has([name=remove_audio]:checked) + .voice-audio-pending,
 .voice-knowledge-media:has([name=video_source][value=none]:checked) > .voice-video-pending {display:block;color:var(--muted);}
+
+.booking-table th:last-child,.booking-table td:last-child {text-align:right;}
+.booking-toggle {display:inline-flex;align-items:center;gap:.55rem;min-height:44px;padding:.4rem .6rem;white-space:nowrap;font-weight:650;}
+.booking-toggle-track {display:inline-flex;align-items:center;width:2.45rem;height:1.35rem;padding:.16rem;border-radius:1rem;background:#667085;flex:none;}
+.booking-toggle-track::after {content:"";width:1.03rem;height:1.03rem;border-radius:50%;background:#fff;transition:transform .16s ease;}
+.booking-toggle[aria-checked=true] .booking-toggle-track {background:#187553;}
+.booking-toggle[aria-checked=true] .booking-toggle-track::after {transform:translateX(1.1rem);}
+.booking-toggle:disabled {cursor:wait;opacity:.72;}
+.booking-toggle-feedback {display:block;max-width:20ch;margin-inline-start:auto;color:var(--muted);}
+.booking-toggle-feedback:empty {display:none;}
+@media(prefers-reduced-motion:reduce) {.booking-toggle-track::after {transition:none;}}

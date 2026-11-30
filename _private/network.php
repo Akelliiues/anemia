@@ -93,20 +93,25 @@ function anemiaBookingFacility(PDO $db,string $key,bool $lock=false): ?array
     return $query->fetch(PDO::FETCH_ASSOC)?:null;
 }
 
-function anemiaSaveBooking(PDO $db,bool $admin,?array $grant,string $staff,array $input): string
+function anemiaSaveBooking(PDO $db,bool $admin,?array $grant,string $staff,array $input,?bool $toggle=null): string
 {
     $code=$input['facility']??null;
     if (!is_string($code) || !preg_match('/^[0-9]{1,12}$/D',$code)) throw new DomainException('กรุณาเลือกหน่วยบริการ');
     [$scope,$params]=($grant['scope_kind']??'')==='facility' && !$admin
         ? ['f.code=?',[$grant['scope_code']]]:anemiaManageNetworkScope($admin,$grant);
-    $query=$db->prepare("SELECT f.kind,".anemiaEffectiveHub('f')." AS effective_hub
-        FROM anemia_network_facility f WHERE f.code=? AND $scope FOR UPDATE");
+    $query=$db->prepare("SELECT f.kind,".anemiaEffectiveHub('f')." AS effective_hub,b.appointment,b.callback,b.paused_until
+        FROM anemia_network_facility f LEFT JOIN anemia_network_booking b ON b.facility_code=f.code WHERE f.code=? AND $scope FOR UPDATE");
     $query->execute([$code,...$params]);
     $facility=$query->fetch(PDO::FETCH_ASSOC);
     if (!$facility) throw new DomainException('ไม่มีสิทธิ์ตั้งค่าหน่วยบริการนี้');
     $appointment=($input['appointment']??'')==='1';
     $callback=($input['callback']??'')==='1';
     $resume=$input['resume']??'';
+    if ($toggle!==null) {
+        $appointment=$toggle;
+        $callback=$toggle && !empty($facility['callback']);
+        $resume='';
+    }
     $date=is_string($resume) && $resume!==''?DateTimeImmutable::createFromFormat('!Y-m-d',$resume):false;
     if ($resume!=='' && (!$date || $date->format('Y-m-d')!==$resume || $resume<=date('Y-m-d'))) {
         throw new DomainException('กรุณาเลือกวันเปิดรับอีกครั้งหลังวันนี้');
@@ -120,9 +125,9 @@ function anemiaSaveBooking(PDO $db,bool $admin,?array $grant,string $staff,array
     $db->prepare('INSERT INTO anemia_network_booking VALUES (?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE
         appointment=VALUES(appointment),callback=VALUES(callback),paused_until=VALUES(paused_until),updated_at=VALUES(updated_at)')
         ->execute([$code,(int)$appointment,(int)$callback,$resume?:null]);
-    $db->prepare("INSERT INTO anemia_network_audit(actor,action_name,target,old_value,new_value,changed_at) VALUES (?,'booking',?,NULL,?,NOW())")
-        ->execute([$staff,$code,implode(':',[(int)$appointment,(int)$callback,$resume])]);
-    return 'บันทึกสถานะรับคำขอออนไลน์แล้ว';
+    $db->prepare("INSERT INTO anemia_network_audit(actor,action_name,target,old_value,new_value,changed_at) VALUES (?,'booking',?,?,?,NOW())")
+        ->execute([$staff,$code,implode(':',[(int)$facility['appointment'],(int)$facility['callback'],$facility['paused_until']]),implode(':',[(int)$appointment,(int)$callback,$resume])]);
+    return $toggle===null?'บันทึกสถานะรับคำขอออนไลน์แล้ว':($toggle?'เปิดรับจองออนไลน์แล้ว':'ปิดรับคำขอออนไลน์แล้ว');
 }
 
 function anemiaSaveNetwork(PDO $db,bool $admin,?array $grant,string $staff,array $input): string

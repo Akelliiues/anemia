@@ -25,7 +25,7 @@ function programmeEscape(string $value): string
 function programmeIllustration(int $week): void
 {
     $descriptions=[
-        1=>'นักเรียนหยุดพักบนบันไดและภาพประกอบเม็ดเลือดแดง',
+        1=>'นักเรียนเดินขึ้นบันไดข้างภาพประกอบเม็ดเลือดแดง',
         2=>'โทรศัพท์และแว่นขยายสำหรับตรวจที่มาของข้อความ',
         3=>'ขนมหนึ่งถุงแบ่งเป็นสองส่วน',
         4=>'อาหารสองกล่องกับช้อนตวงเพื่อเทียบปริมาณ',
@@ -39,7 +39,9 @@ function programmeIllustration(int $week): void
         12=>'สมุดวางแผนและดินสอ',
     ];
     ?>
-    <img class="programme-illustration" src="programme-art/week-<?= $week ?>.webp" alt="<?= programmeEscape($descriptions[$week]) ?>" width="416" height="312" decoding="async">
+    <img class="programme-illustration" src="programme-art/week-<?= $week ?>.webp?v=2"
+         srcset="programme-art/week-<?= $week ?>.webp?v=2 416w, programme-art/week-<?= $week ?>-large.webp 716w"
+         sizes="(max-width: 540px) calc(100vw - 4rem), (max-width: 960px) 48vw, 490px" alt="<?= programmeEscape($descriptions[$week]) ?>" width="416" height="312" decoding="async">
     <?php
 }
 

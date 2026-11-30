@@ -399,7 +399,7 @@ function signalDemo(group){
   ${Object.entries(signalScenarios).map(([value,scenario])=>`<label class="signal-option"><input type="radio" name="signal-scenario" value="${value}"><span>${scenario.label}</span></label>`).join('')}
  </fieldset>
  <div class="actions signal-next-action" id="signal-next-action" aria-live="polite"></div>
- <p class="notice">ระบบนับสถิติการทดลองด้วยรหัสสุ่มต่อรอบ โดยไม่ขอชื่อหรือเบอร์โทร</p>`));
+`));
 }
 function showSignalNext(value){
  const target=document.querySelector('#signal-next-action');

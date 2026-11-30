@@ -330,6 +330,7 @@ try {
     }
     $networkNotice='';
     if ($view==='network') {
+        anemiaEnsureDistrictHospitals($db);
         if ($isAdmin && ($_GET['directory']??'')==='1') {
             header('Content-Type: application/json; charset=UTF-8');
             header('Content-Disposition: attachment; filename="anemia-directory-index.json"');
@@ -374,6 +375,7 @@ try {
                         throw new DomainException('ทะเบียนเปลี่ยนหลังตรวจตัวอย่าง กรุณาตรวจไฟล์อีกครั้ง');
                     }
                     anemiaRegistryApply($db,$plan);
+                    anemiaFillDistrictHospitals($db);
                     usageAuditWrite($db,$identity,'data-change','network-registry-import');
                     $db->commit();
                     unset($_SESSION['network_registry']);

@@ -24,6 +24,40 @@ function anemiaEffectiveHub(string $alias): string
         WHERE h.district=$alias.district AND h.kind='hospital' AND h.main_hospital=1))";
 }
 
+function anemiaFillDistrictHospitals(PDO $db): void
+{
+    $names=anemiaNetworkDistrictNames();
+    $rows=$db->query("SELECT code,district,name,main_hospital FROM anemia_network_facility WHERE kind='hospital' ORDER BY district,code FOR UPDATE")->fetchAll(PDO::FETCH_ASSOC);
+    $designated=[];
+    $candidates=[];
+    foreach ($rows as $row) {
+        $district=$row['district'];
+        if ($row['main_hospital']) $designated[$district]=true;
+        if (!isset($names[$district]) || str_starts_with($district,'10')) continue;
+        $districtName=preg_replace('/\s+/u','',str_replace('ํา','ำ',$names[$district]));
+        $hospitalName=anemiaDirectoryMatchName($row['name'],'hospital');
+        if (in_array($hospitalName,['โรงพยาบาล'.$districtName,'รพ'.$districtName],true)) $candidates[$district][]=$row['code'];
+    }
+    $save=$db->prepare("UPDATE anemia_network_facility SET main_hospital=1 WHERE code=? AND kind='hospital'");
+    foreach ($candidates as $district=>$codes) {
+        if (!isset($designated[$district]) && count($codes)===1) $save->execute([$codes[0]]);
+    }
+}
+
+function anemiaEnsureDistrictHospitals(PDO $db): void
+{
+    if ($db->query('SELECT version FROM anemia_schema WHERE version=38')->fetchColumn()) return;
+    $db->beginTransaction();
+    try {
+        anemiaFillDistrictHospitals($db);
+        $db->exec('INSERT IGNORE INTO anemia_schema(version) VALUES (38)');
+        $db->commit();
+    } catch (Throwable $error) {
+        $db->rollBack();
+        throw $error;
+    }
+}
+
 function anemiaQueueNetworkScope(bool $admin,?array $grant): array
 {
     if ($admin) return ['1=1',[]];
@@ -162,6 +196,7 @@ function anemiaSaveNetwork(PDO $db,bool $admin,?array $grant,string $staff,array
             $save->execute([$code,anemiaFacilityKey($row),$row[0],$district,$kind,(int)$main]);
             $audit->execute([$staff,'register',$code,null,$district]);
         }
+        anemiaFillDistrictHospitals($db);
         return 'เพิ่มหน่วยบริการแล้ว '.count($lines).' แห่ง';
     }
     if ($action==='grant' && $admin) {
@@ -194,6 +229,23 @@ function anemiaSaveNetwork(PDO $db,bool $admin,?array $grant,string $staff,array
         }
         $audit->execute([$staff,'grant',$username,$old,$new]);
         return 'บันทึกสิทธิ์เครือข่ายแล้ว';
+    }
+    if ($action==='district-hub') {
+        [$scope,$params]=anemiaManageNetworkScope($admin,$grant);
+        $district=$input['hub_district']??null;
+        $hospital=$input['district_hospital']??null;
+        if (!is_string($district) || !preg_match('/^\d{4}$/D',$district) || !is_string($hospital)) {
+            throw new DomainException('กรุณาเลือกโรงพยาบาลประจำอำเภอ');
+        }
+        $query=$db->prepare("SELECT f.code,f.main_hospital FROM anemia_network_facility f
+            WHERE f.district=? AND f.kind='hospital' AND $scope ORDER BY f.code FOR UPDATE");
+        $query->execute([$district,...$params]);
+        $hospitals=$query->fetchAll(PDO::FETCH_KEY_PAIR);
+        if (!isset($hospitals[$hospital])) throw new DomainException('เลือกโรงพยาบาลในอำเภอที่รับผิดชอบ');
+        if (array_filter($hospitals)) throw new DomainException('อำเภอนี้มีการกำหนดโรงพยาบาลประจำอำเภอแล้ว');
+        $db->prepare('UPDATE anemia_network_facility SET main_hospital=1 WHERE code=?')->execute([$hospital]);
+        $audit->execute([$staff,'district-hub',$district,null,$hospital]);
+        return 'ตั้งโรงพยาบาลประจำอำเภอเป็นแม่ข่ายเริ่มต้นแล้ว';
     }
     if ($action==='link') {
         [$scope,$params]=anemiaManageNetworkScope($admin,$grant);

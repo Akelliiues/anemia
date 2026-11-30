@@ -82,7 +82,7 @@ if ($bookingTab?($ownFacility || $provinceFilter!==''):$districtFilter!=='') {
     $bookingFields=$bookingTab?',b.appointment,b.callback,b.paused_until,b.updated_at,'.anemiaBookingOwnerSql().' AS queue_owner':'';
     $bookingJoin=$bookingTab?' LEFT JOIN anemia_network_booking b ON b.facility_code=f.code':'';
     $limit=$bookingTab?' LIMIT 51 OFFSET '.(($bookingPage-1)*50):'';
-    $query=$db->prepare("SELECT f.code,f.facility_key,f.name,f.kind,f.district,f.hub,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
+    $query=$db->prepare("SELECT f.code,f.facility_key,f.name,f.kind,f.district,f.hub,f.main_hospital,h.name AS hub_name,".anemiaEffectiveHub('f')." AS effective_hub$bookingFields,
       (SELECT COUNT(*) FROM anemia_contact_queue q WHERE q.facility_key=f.facility_key AND q.state<>'closed') AS open_requests
       FROM anemia_network_facility f LEFT JOIN anemia_network_facility h ON h.code=".anemiaEffectiveHub('f')."
       $bookingJoin WHERE $where ORDER BY f.name,f.code$limit");
@@ -216,6 +216,21 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
  <?php elseif ($bookingTab): ?>
  <?php require __DIR__.'/network-booking-view.php'; ?>
  <?php else: ?>
+ <?php $districtHospitals=array_filter($facilities,static fn(array $unit): bool=>$unit['kind']==='hospital' && !empty($unit['main_hospital'])); ?>
+ <?php if (count($districtHospitals)===1): ?>
+  <p class="notice"><?= workspaceIcon('hospital') ?> แม่ข่ายเริ่มต้น · <strong><?= esc(reset($districtHospitals)['name']) ?></strong></p>
+ <?php elseif (!$districtHospitals && $hospitals): ?>
+  <form method="post" class="network-form">
+   <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+   <input type="hidden" name="network_action" value="district-hub">
+   <input type="hidden" name="hub_district" value="<?= esc($districtFilter) ?>">
+   <label>โรงพยาบาลประจำอำเภอ<select name="district_hospital" required>
+    <option value="">เลือกโรงพยาบาลแม่ข่ายเริ่มต้น</option>
+    <?php foreach ($hospitals as $code=>$name): ?><option value="<?= esc((string)$code) ?>"><?= esc($name) ?></option><?php endforeach; ?>
+   </select></label>
+   <button class="action" type="submit"><?= workspaceIcon('save') ?> กำหนดแม่ข่ายเริ่มต้น</button>
+  </form>
+ <?php endif; ?>
  <div class="tablewrap"><table class="admin-table">
   <thead><tr><th>รพ.สต.</th><th>แม่ข่ายปัจจุบัน</th><th>คำขอที่ยังเปิด</th><th>เปลี่ยนแม่ข่าย</th></tr></thead>
   <tbody>

@@ -2,11 +2,15 @@
 declare(strict_types=1);
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
 
+require_once __DIR__.'/network-matching.php';
+
 function anemiaFacilityDirectory(): array
 {
+    static $directory;
+    if ($directory!==null) return $directory;
     $source=file_get_contents(__DIR__.'/../facility-directory.js');
     if (!is_string($source) || !preg_match('/^const hospitalDirectory=(\[.*\]);\s*$/ms',$source,$match)) throw new RuntimeException('Facility directory unavailable');
-    return json_decode($match[1],true,8,JSON_THROW_ON_ERROR);
+    return $directory=json_decode($match[1],true,8,JSON_THROW_ON_ERROR);
 }
 
 function anemiaFacilityKey(array $row): string

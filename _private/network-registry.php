@@ -11,9 +11,12 @@ function anemiaRegistryPlan(PDO $db,string $csv,bool $lock=false): array
     $old=array_column($db->query('SELECT code,facility_key,name,district,kind FROM anemia_network_facility'.($lock?' FOR UPDATE':''))->fetchAll(PDO::FETCH_ASSOC),null,'code');
     $keys=array_column($old,'code','facility_key');
     $directory=anemiaFacilityDirectory();
-    $normalize=static fn(string $name): string=>preg_replace('/[\s.]+/u','',str_replace('รพ.สต.','โรงพยาบาลส่งเสริมสุขภาพตำบล',trim($name)));
     $index=[];
-    foreach ($directory as $number=>$unit) $index[$normalize($unit[0])][]=$number;
+    foreach ($directory as $number=>$unit) {
+        $kind=(int)$unit[4]===1?'primary':'hospital';
+        $nameKey=anemiaDirectoryMatchName($unit[0],$kind);
+        if ($nameKey!=='') $index[$kind][$nameKey][]=$number;
+    }
     $lines=preg_split('/\R/u',trim(preg_replace('/^\xEF\xBB\xBF/','',$csv)));
     if (count($lines)>20001) throw new DomainException('กรุณาแบ่งไฟล์ให้มีไม่เกิน 20,000 รายการ');
     if (str_getcsv(array_shift($lines),',','"','')!==['code','district','kind','name','directory_index']) {
@@ -22,6 +25,8 @@ function anemiaRegistryPlan(PDO $db,string $csv,bool $lock=false): array
     $rows=[];
     $counts=['new'=>0,'changed'=>0,'unchanged'=>0,'unmatched'=>0];
     $samples=[];
+    $automatic=[];
+    $claims=[];
     foreach ($lines as $line=>$record) {
         if (trim($record)==='') continue;
         $fields=str_getcsv($record,',','"','');
@@ -35,7 +40,7 @@ function anemiaRegistryPlan(PDO $db,string $csv,bool $lock=false): array
         $previous=$old[$code]??null;
         $pending=anemiaUnmatchedFacilityKey($code);
         $key=$previous['facility_key']??$pending;
-        $matches=$index[$normalize($name)]??[];
+        $matches=$index[$kind][anemiaDirectoryMatchName($name,$kind)]??[];
         if ($directoryIndex!=='') {
             if (!ctype_digit($directoryIndex) || !isset($directory[(int)$directoryIndex])) throw new DomainException('ลำดับสารบบไม่ถูกต้องที่บรรทัด '.($line+2));
             $matches=[(int)$directoryIndex];
@@ -43,12 +48,16 @@ function anemiaRegistryPlan(PDO $db,string $csv,bool $lock=false): array
         $candidates=[];
         foreach ($matches as $number) {
             $item=$directory[$number];
-            if (((int)$item[4]===1?'primary':'hospital')===$kind && str_contains($item[1],$province)) {
+            if (anemiaDirectoryAreaMatch($item,$province,$district,$kind)) {
                 $candidates[]=anemiaFacilityKey($item);
             }
         }
         if ($directoryIndex!=='' && count($candidates)!==1) throw new DomainException('จังหวัดหรือประเภทในสารบบไม่ตรงที่บรรทัด '.($line+2));
-        if (count($candidates)===1) {
+        if ($directoryIndex==='' && count($candidates)===1 && $key===$pending) {
+            $automatic[$code]=$candidates[0];
+            $claims[$candidates[0]]=($claims[$candidates[0]]??0)+1;
+        }
+        if ($directoryIndex!=='' && count($candidates)===1) {
             if ($directoryIndex!=='' && $key!==$pending && $key!==$candidates[0]) throw new DomainException('รายการนี้เชื่อมกับหน่วยบริการเดิมแล้วที่บรรทัด '.($line+2));
             if ($key===$pending && (!isset($keys[$candidates[0]]) || (string)$keys[$candidates[0]]===$code)) $key=$candidates[0];
             elseif ($key===$pending && $directoryIndex!=='') throw new DomainException('ลำดับสารบบนี้ใช้กับรหัสอื่นแล้วที่บรรทัด '.($line+2));
@@ -57,12 +66,23 @@ function anemiaRegistryPlan(PDO $db,string $csv,bool $lock=false): array
         if ($previous && ($previous['district']!==$district || $previous['kind']!==$kind)) {
             throw new DomainException('พื้นที่หรือประเภทของรหัส '.$code.' ต่างจากทะเบียนเดิม กรุณาตรวจรายการนี้ก่อนนำเข้าซ้ำ');
         }
+        $rows[$code]=[$code,$key,$name,$district,$kind];
+    }
+    foreach ($rows as $code=>&$row) {
+        [$displayCode,$key,$name,$district]=$row;
+        $pending=anemiaUnmatchedFacilityKey($displayCode);
+        $candidate=$automatic[$code]??null;
+        if ($candidate!==null && $claims[$candidate]===1 && !isset($keys[$candidate])) {
+            $key=$row[1]=$candidate;
+        }
+        $previous=$old[$code]??null;
         $status=$previous===null?'new':($previous['name']!==$name || $previous['facility_key']!==$key?'changed':'unchanged');
         $counts[$status]++;
         if ($key===$pending) $counts['unmatched']++;
-        if (($status!=='unchanged' || $key===$pending) && count($samples)<20) $samples[]=[$code,$name,$district,$status,$key===$pending];
-        $rows[$code]=[$code,$key,$name,$district,$kind,$status];
+        if (($status!=='unchanged' || $key===$pending) && count($samples)<20) $samples[]=[$displayCode,$name,$district,$status,$key===$pending];
+        $row[]=$status;
     }
+    unset($row);
     if (!$rows) throw new DomainException('ไฟล์ไม่มีรายการหน่วยบริการ');
     return ['rows'=>$rows,'counts'=>$counts,'samples'=>$samples];
 }

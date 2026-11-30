@@ -393,6 +393,7 @@ try {
             $toggleValue=$_POST['booking_enabled']??null;
             if ($toggleAction && !in_array($toggleValue,['0','1'],true)) { http_response_code(400); exit; }
             $trialAction=$_POST['network_action']==='booking-trial';
+            $matchAction=$_POST['network_action']==='directory-match';
             $trialEnabled=$_POST['trial_enabled']??null;
             if ($trialAction && (!$isAdmin || !in_array($trialEnabled,['0','1'],true))) {
                 http_response_code(403); exit('ไม่มีสิทธิ์ตั้งค่าโหมดทดลองจอง');
@@ -406,6 +407,8 @@ try {
                         ON DUPLICATE KEY UPDATE enabled=VALUES(enabled),changed_by=VALUES(changed_by),changed_at=VALUES(changed_at)")
                         ->execute([(int)$trialEnabled,$staff]);
                     $_SESSION['network_notice']=$trialEnabled==='1'?'เปิดทดลองจองโรงพยาบาลแล้ว':'ปิดทดลองจองโรงพยาบาลแล้ว';
+                } elseif ($matchAction) {
+                    $_SESSION['network_notice']=anemiaSaveDirectoryMatch($db,$isAdmin,$grant,$staff,$_POST);
                 } else {
                     $_SESSION['network_notice']=$bookingAction?anemiaSaveBooking($db,$isAdmin,$grant,$staff,$_POST,$toggleAction?$toggleValue==='1':null):anemiaSaveNetwork($db,$isAdmin,$grant,$staff,$_POST);
                 }
@@ -414,7 +417,7 @@ try {
                     $query->execute([$_POST['facility']]);
                     $toggleCallback=(bool)$query->fetchColumn();
                 }
-                usageAuditWrite($db,$identity,'data-change','network-'.$_POST['network_action'],null,$toggleAction?$_POST['facility']:null);
+                usageAuditWrite($db,$identity,'data-change','network-'.$_POST['network_action'],null,($toggleAction||$matchAction)?$_POST['facility']:null);
                 $db->commit();
                 $networkSaved=true;
             } catch (DomainException | PDOException $error) {
@@ -431,13 +434,14 @@ try {
                 exit;
             }
             $district=$_GET['district']??'';
-            $back=['view'=>'network']+($bookingAction||$trialAction?['network_tab'=>'booking']:[]);
+            $back=['view'=>'network']+($bookingAction||$trialAction||$matchAction?['network_tab'=>'booking']:[]);
             if (is_string($district) && preg_match('/^\d{4}$/D',$district)) $back['district']=$district;
             $bookingProvince=$_GET['booking_province']??'';
-            if (($bookingAction||$trialAction) && is_string($bookingProvince) && preg_match('/^\d{2}$/D',$bookingProvince)) $back['booking_province']=$bookingProvince;
-            foreach (['booking_search','booking_type','booking_status','booking_page'] as $filter) {
-                if ($bookingAction && is_string($_GET[$filter]??null)) $back[$filter]=$_GET[$filter];
+            if (($bookingAction||$trialAction||$matchAction) && is_string($bookingProvince) && preg_match('/^\d{2}$/D',$bookingProvince)) $back['booking_province']=$bookingProvince;
+            foreach (['booking_search','booking_type','booking_status','booking_page','booking_match_state'] as $filter) {
+                if (($bookingAction||$matchAction) && is_string($_GET[$filter]??null)) $back[$filter]=$_GET[$filter];
             }
+            if ($matchAction && !$networkSaved && is_string($_POST['facility']??null)) $back['booking_match']=$_POST['facility'];
             header('Location: dashboard.php?'.http_build_query($back),true,303); exit;
         }
         $networkNotice=$_SESSION['network_notice']??'';

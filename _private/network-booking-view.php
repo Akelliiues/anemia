@@ -1,4 +1,36 @@
 <?php if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; } ?>
+<?php if ($bookingMatch): ?>
+ <?php
+  $linked=array_fill_keys($db->query('SELECT facility_key FROM anemia_network_facility')->fetchAll(PDO::FETCH_COLUMN),true);
+  $matchChoices=[];
+  $normalized=anemiaDirectoryMatchName($bookingMatch['name'],$bookingMatch['kind']);
+  foreach (anemiaFacilityDirectory() as $number=>$unit) {
+      if (anemiaDirectoryAreaMatch($unit,$bookingMatch['province'],$bookingMatch['district'],$bookingMatch['kind'])) {
+          $matchChoices[$number]=[$unit,isset($linked[anemiaFacilityKey($unit)]),anemiaDirectoryMatchName($unit[0],$bookingMatch['kind'])===$normalized];
+      }
+  }
+  uasort($matchChoices,static fn(array $a,array $b): int=>($a[1]<=>$b[1]) ?: ($b[2]<=>$a[2]) ?: strcmp($a[0][0],$b[0][0]));
+ ?>
+ <section class="card" aria-labelledby="booking-match-heading">
+  <h3 id="booking-match-heading"><?= workspaceIcon('link') ?> จับคู่ <?= esc($bookingMatch['name']) ?></h3>
+  <p class="notice">HCODE <?= esc($bookingMatch['code']) ?> · <?= esc(anemiaNetworkDistrictNames()[$bookingMatch['district']]??$bookingMatch['district']) ?> · <?= esc($bookingMatch['province']) ?></p>
+  <?php if (array_filter($matchChoices,static fn(array $choice): bool=>!$choice[1])): ?>
+   <form method="post" class="network-form">
+    <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+    <input type="hidden" name="network_action" value="directory-match">
+    <input type="hidden" name="facility" value="<?= esc($bookingMatch['code']) ?>">
+    <label>หน่วยบริการในหน้าค้นหา<select name="directory_index" required>
+     <option value="">เลือกชื่อและตรวจที่อยู่ให้ตรงกัน</option>
+     <?php foreach ($matchChoices as $number=>[$unit,$taken,$suggested]): ?>
+      <option value="<?= $number ?>" <?= $taken?'disabled':'' ?>><?= esc(($taken?'ผูกกับรหัสอื่นแล้ว · ':($suggested?'ชื่อตรง · ':'')).$unit[0].' · '.$unit[1]) ?></option>
+     <?php endforeach; ?>
+    </select></label>
+    <button class="action primary" type="submit"><?= workspaceIcon('link') ?> ยืนยันการจับคู่</button>
+   </form>
+  <?php else: ?><p class="notice">ไม่พบรายการว่างที่มีอำเภอ จังหวัด และประเภทตรงกันในสารบบหน้าค้นหา</p><?php endif; ?>
+  <a class="action" href="dashboard.php?<?= esc(http_build_query($bookingFilters+['booking_page'=>$bookingPage])) ?>">กลับรายการหน่วยบริการ</a>
+ </section>
+<?php endif; ?>
 <?php if ($facilities): ?>
 <div class="tablewrap"><table class="admin-table booking-table">
  <thead><tr><th scope="col">หน่วยบริการ</th><th scope="col">แม่ข่าย</th><th scope="col">ช่องทาง</th><th scope="col">ตั้งค่าเพิ่มเติม</th><th scope="col">รับจองออนไลน์</th></tr></thead>
@@ -12,7 +44,9 @@
   <th scope="row"><?= esc($facility['name']) ?><br><small><?= $facility['kind']==='primary'?'รพ.สต.':'โรงพยาบาล' ?> · <?= esc($facility['code']) ?></small></th>
   <td><?= $facility['kind']==='primary'?esc($facility['hub_name']??'รอกำหนดแม่ข่าย'):'—' ?></td>
   <td data-booking-channels><?= $unmatched?'รอจับคู่สารบบหน้าบ้าน':($flags['paused']?'พักรับชั่วคราว':($channels?esc(implode(' · ',array_keys($channels))):'ติดต่อหน่วยบริการโดยตรง')) ?></td>
-  <td><?php if ($canEdit): ?>
+  <td><?php if ($canEdit && $unmatched): ?>
+   <a class="action" href="dashboard.php?<?= esc(http_build_query($bookingFilters+['booking_page'=>$bookingPage,'booking_match'=>$facility['code']])) ?>#booking-match-heading"><?= workspaceIcon('link') ?> จับคู่</a>
+  <?php elseif ($canEdit): ?>
    <details><summary class="action"><?= workspaceIcon('edit') ?> ตั้งค่า</summary>
     <form method="post" class="network-form">
      <input type="hidden" name="csrf" value="<?= esc($token) ?>"><input type="hidden" name="network_action" value="booking">
@@ -26,7 +60,7 @@
    </details>
   <?php else: ?>ดูสถานะ<?php endif; ?></td>
   <td>
-   <?php if ($canEdit): ?>
+   <?php if ($canEdit && !$unmatched): ?>
     <form method="post" class="booking-toggle-form">
      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
      <input type="hidden" name="network_action" value="booking-toggle">
@@ -44,7 +78,7 @@
  </tr><?php endforeach; ?></tbody>
 </table></div>
 <?php if ($bookingPage>1 || $bookingHasNext):
- $filters=['view'=>'network','network_tab'=>'booking','booking_province'=>$provinceFilter,'district'=>$districtFilter,'booking_search'=>$bookingSearch,'booking_type'=>$bookingType,'booking_status'=>$bookingStatus];
+ $filters=$bookingFilters;
 ?>
 <nav class="actions" aria-label="หน้ารายชื่อหน่วยบริการ">
  <?php if ($bookingPage>1): ?><a class="action" href="dashboard.php?<?= esc(http_build_query($filters+['booking_page'=>$bookingPage-1])) ?>">ก่อนหน้า</a><?php endif; ?>

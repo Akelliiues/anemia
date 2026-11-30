@@ -30,6 +30,13 @@ $bookingType=in_array($_GET['booking_type']??null,['hospital','primary'],true)?$
 $bookingStatus=in_array($_GET['booking_status']??null,['on','off'],true)?$_GET['booking_status']:'';
 $bookingPage=filter_input(INPUT_GET,'booking_page',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
 $bookingHasNext=false;
+$bookingMatchState=($_GET['booking_match_state']??'')==='pending'?'pending':'';
+$bookingMatchCode=$_GET['booking_match']??'';
+$bookingMatch=$bookingTab && is_string($bookingMatchCode) && preg_match('/^\d{5,12}$/D',$bookingMatchCode)
+    ?anemiaNetworkMatchFacility($db,$isAdmin,$grant,$bookingMatchCode):null;
+if ($bookingMatch && $bookingMatch['facility_key']!==anemiaUnmatchedFacilityKey($bookingMatch['code'])) $bookingMatch=null;
+$bookingFilters=['view'=>'network','network_tab'=>'booking','booking_province'=>$provinceFilter,'district'=>$districtFilter,
+    'booking_search'=>$bookingSearch,'booking_type'=>$bookingType,'booking_status'=>$bookingStatus,'booking_match_state'=>$bookingMatchState];
 $facilities=[];
 if (!$bookingTab || $ownFacility || $provinceFilter!=='') {
     $where=$networkScope;
@@ -52,6 +59,7 @@ if (!$bookingTab || $ownFacility || $provinceFilter!=='') {
             $where.=' AND f.kind=?';
             $params[]=$bookingType;
         }
+        if ($bookingMatchState==='pending') $where.=" AND f.facility_key=SHA2(CONCAT('hcode-unmatched:',f.code),256)";
         if ($bookingStatus!=='') {
             $online="(".anemiaBookingOwnerSql()." AND (f.kind='hospital' OR ".anemiaEffectiveHub('f')." IS NOT NULL)
                 AND (COALESCE(b.appointment,0)=1 OR COALESCE(b.callback,0)=1)
@@ -168,6 +176,7 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
    <label>ประเภท<select name="booking_type">
     <?php foreach ([''=>'ทุกประเภท','hospital'=>'โรงพยาบาล','primary'=>'รพ.สต.'] as $key=>$label): ?><option value="<?= esc($key) ?>" <?= $bookingType===$key?'selected':'' ?>><?= esc($label) ?></option><?php endforeach; ?>
    </select></label>
+   <label>การจับคู่<select name="booking_match_state"><option value="">ทั้งหมด</option><option value="pending" <?= $bookingMatchState==='pending'?'selected':'' ?>>รอจับคู่</option></select></label>
    <label>สถานะ<select name="booking_status">
     <?php foreach ([''=>'ทุกสถานะ','on'=>'รับจองออนไลน์ได้','off'=>'รับจองออนไลน์ไม่ได้'] as $key=>$label): ?><option value="<?= esc($key) ?>" <?= $bookingStatus===$key?'selected':'' ?>><?= esc($label) ?></option><?php endforeach; ?>
    </select></label>

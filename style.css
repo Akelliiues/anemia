@@ -3243,7 +3243,16 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .access-region-toggle {display:flex;align-items:center;justify-content:space-between;gap:.45rem;width:100%;min-height:2.5rem;padding:.23rem .55rem;border-radius:.65rem;color:var(--ink);text-align:start;line-height:1.25;}
 .access-region-toggle small {display:block;margin-inline-start:0;font-size:.75rem;}
 .access-region-toggle > svg {width:1rem;height:1rem;flex:none;color:var(--violet);}
-.access-region-toggle[aria-expanded=true] {border-color:var(--violet);}
+.access-region-tree .access-region-toggle {
+ min-height:3.25rem;
+ padding:.4rem .65rem;
+ border-color:color-mix(in srgb,var(--violet) 25%,var(--line));
+ background:
+  repeating-radial-gradient(ellipse at 92% 125%, transparent 0 8px,color-mix(in srgb,var(--violet) 11%,transparent) 9px 10px,transparent 11px 17px) right center / 7rem 100% no-repeat,
+  linear-gradient(105deg,color-mix(in srgb,var(--violet) 16%,var(--soft-surface)),var(--soft-surface));
+}
+.access-region-tree .access-region-toggle:is(:hover,[aria-expanded=true]) {border-color:var(--violet);}
+.access-region-toggle .access-region-icon {background:color-mix(in srgb,var(--violet) 15%,var(--soft-surface));color:var(--violet);}
 .access-region-tree .access-region-root > .hosted-access-accounts {margin-inline-start:1.4rem;padding-inline-start:.85rem;border-inline-start:1px solid var(--line);}
 .access-province-heading > span > svg,.access-province-heading summary > svg {width:1rem;height:1rem;vertical-align:-.15em;color:var(--violet);}
 .access-province-branches[hidden] {display:none;}

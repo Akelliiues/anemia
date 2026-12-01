@@ -1148,7 +1148,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v237">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v238">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1355,7 +1355,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   <?php elseif ($view === 'schools'): ?>
    <?= $schoolContent ?>
   <?php elseif ($view === 'activity'): ?>
-  <div class="admin-report-toolbar no-print">
+  <div class="admin-report-toolbar activity-report-toolbar no-print">
   <form class="admin-filters hosted-scope-filter hosted-filter-row" method="get"><input type="hidden" name="view" value="activity">
    <?php if ($canChooseRegion): ?><label>เขตสุขภาพ<select name="region"><option value="0">ทุกเขต</option>
     <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $region === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
@@ -1363,8 +1363,10 @@ function workspaceInfo(string $page, ?array $release = null): void
    <?php workspaceMonthFilters($activityMonth,false,'เดือนที่เริ่มประเมิน'); ?>
    <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดงข้อมูล</button>
   </form>
+  <div class="actions">
   <?php workspaceReportDownloadMenu(['view'=>'activity','region'=>$region,'month'=>$activityMonth,'preview'=>$sampleMode?'sample':'live']); ?>
   <a class="action primary" href="<?= esc($printReportUrl('activity')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?> พิมพ์รายงาน</a>
+  </div>
   </div>
   <?php
    $activityCounts = $activity['counts'];

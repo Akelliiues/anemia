@@ -67,7 +67,15 @@ function anemiaLineSaveRoute(PDO $db,bool $isAdmin,?array $grant,array $input): 
     $name=$facility->fetchColumn();
     if (!$name) throw new DomainException('ไม่พบโรงพยาบาลตาม HCODE นี้ในทะเบียน');
     anemiaLineEnsure($db);
-    if (($input['line_action']??'')==='line-unlink') {
+    $action=$input['line_action']??'';
+    if ($action==='line-pause' || $action==='line-resume') {
+        $update=$action==='line-pause'
+            ?'INSERT IGNORE INTO anemia_line_pause (hcode) SELECT hcode FROM anemia_line_route WHERE hcode=?'
+            :'DELETE FROM anemia_line_pause WHERE hcode=?';
+        $db->prepare($update)->execute([$code]);
+        return $action==='line-pause'?'บันทึกการพักแจ้งเตือนแล้ว':'เปิดแจ้งเตือนของ '.$name.' แล้ว';
+    }
+    if ($action==='line-unlink') {
         $db->prepare('DELETE FROM anemia_line_route WHERE hcode=?')->execute([$code]);
         return 'ยกเลิกกลุ่ม LINE ของ '.$name.' แล้ว';
     }

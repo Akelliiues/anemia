@@ -1,6 +1,6 @@
 <?php
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
-[$scope,$params]=anemiaManageNetworkScope($isAdmin,$grant);
+[$scope,$params]=anemiaManageNetworkScope($isAdmin,$lineGrant??$grant);
 $provinces=require __DIR__.'/provinces.php';
 $provinceNames=array_column($provinces,1,0);
 $provinceRegions=array_column($provinces,2,0);
@@ -39,7 +39,8 @@ if ($search!=='') {
     array_push($params,$term,$term);
 }
 $configured=isset($settings['updated_at']) && empty($settings['locked']);
-$join=$configured?'LEFT JOIN anemia_line_route r ON r.hcode=f.code':'';
+$join=$configured?'LEFT JOIN anemia_line_route r ON r.hcode=f.code LEFT JOIN anemia_line_pause lp ON lp.hcode=r.hcode':'';
+$paused=$configured?'lp.hcode IS NOT NULL':'0';
 $linked=$configured?'r.hcode IS NOT NULL':'0';
 $status=$filter('line_status');
 if ($status==='linked') $conditions.=" AND ($linked)";
@@ -50,7 +51,7 @@ $showHospitals=$filter('line_show')==='1';
 $rows=[];
 $hasNext=false;
 if ($showHospitals) {
-    $query=$db->prepare("SELECT f.code,f.name,f.district,$linked AS linked FROM anemia_network_facility f $join WHERE $conditions
+    $query=$db->prepare("SELECT f.code,f.name,f.district,$linked AS linked,$paused AS paused FROM anemia_network_facility f $join WHERE $conditions
         ORDER BY f.district,f.name,f.code LIMIT 21 OFFSET $offset");
     $query->execute($params);
     $rows=$query->fetchAll(PDO::FETCH_ASSOC);
@@ -95,9 +96,9 @@ unset($_SESSION['line_notice']);
    <tr>
     <th scope="row"><?= esc($row['name']) ?><br><small><?= esc($code) ?></small></th>
     <td><?= esc($provinceNames[substr($row['district'],0,2)]??'—') ?><br><small><?= esc($districtNames[$row['district']]??$row['district']) ?></small></td>
-    <td><?= $row['linked']?'ผูกกลุ่มแล้ว':'ยังไม่ผูกกลุ่ม' ?></td>
+    <td><?= $row['linked']?($row['paused']?'พักแจ้งเตือน':'ผูกกลุ่มแล้ว'):'ยังไม่ผูกกลุ่ม' ?></td>
     <td><button type="button" class="action" aria-haspopup="dialog" data-line-settings
-      data-code="<?= esc($code) ?>" data-name="<?= esc($row['name']) ?>" data-linked="<?= $row['linked']?'1':'0' ?>">ตั้งค่า LINE</button></td>
+      data-code="<?= esc($code) ?>" data-name="<?= esc($row['name']) ?>" data-linked="<?= $row['linked']?'1':'0' ?>" data-paused="<?= $row['paused']?'1':'0' ?>">ตั้งค่า LINE</button></td>
    </tr>
   <?php endforeach; ?></tbody>
  </table></div>
@@ -114,6 +115,8 @@ unset($_SESSION['line_notice']);
    <p class="notice">ระบบส่งข้อความทดสอบเข้ากลุ่มก่อนบันทึก HCODE มาจากทะเบียนโรงพยาบาลที่เลือก</p>
    <div class="network-actions">
     <button class="action primary" name="line_action" value="line-link" <?= !$configured?'disabled':'' ?>>ทดสอบและบันทึกกลุ่ม</button>
+    <button class="action" name="line_action" value="line-pause" formnovalidate hidden disabled>พักแจ้งเตือน</button>
+    <button class="action" name="line_action" value="line-resume" formnovalidate hidden disabled>เปิดแจ้งเตือน</button>
     <button class="action" name="line_action" value="line-unlink" formnovalidate hidden disabled>ยกเลิกการผูกกลุ่ม</button>
    </div>
   </form>
@@ -124,15 +127,19 @@ unset($_SESSION['line_notice']);
   const dialog=section.querySelector('#line-group-dialog');
   const form=section.querySelector('#line-group-form');
   const unlink=form.querySelector('[value="line-unlink"]');
+  const pause=form.querySelector('[value="line-pause"]');
+  const resume=form.querySelector('[value="line-resume"]');
   section.addEventListener('click',event=>{
    const button=event.target.closest('[data-line-settings]');
    if(!button)return;
-   const {code,name,linked}=button.dataset;
+   const {code,name,linked,paused}=button.dataset;
    form.reset();
    form.elements.line_hcode.value=code;
    dialog.querySelector('[data-line-hospital]').textContent=name+' · HCODE '+code;
-   dialog.querySelector('[data-line-group-status]').textContent=linked==='1'?'ผูกกลุ่มแล้ว':'ยังไม่ผูกกลุ่ม';
+   dialog.querySelector('[data-line-group-status]').textContent=linked==='1'?(paused==='1'?'พักแจ้งเตือน':'ผูกกลุ่มแล้ว'):'ยังไม่ผูกกลุ่ม';
    unlink.hidden=unlink.disabled=linked!=='1';
+   pause.hidden=pause.disabled=linked!=='1'||paused==='1';
+   resume.hidden=resume.disabled=linked!=='1'||paused!=='1';
    dialog.showModal();
   });
  })();

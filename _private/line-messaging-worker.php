@@ -17,15 +17,18 @@ try {
         array_intersect_key(parse_url($base),array_flip(['user','pass','query','fragment']))) {
         throw new RuntimeException('Invalid portal URL');
     }
-    $db=anemiaDatabase(require __DIR__.'/config.php');
+    $config=require __DIR__.'/config.php';
+    $db=anemiaDatabase($config);
+    initializeAnemia($db,$config);
     if ((int)$db->query("SELECT GET_LOCK(CONCAT('anemia-line-',SHA1(DATABASE())),0)")->fetchColumn()!==1) exit;
     $jobs=$db->query("SELECT d.receipt,d.retry_key,d.attempts,
         TIMESTAMPDIFF(SECOND,d.created_at,NOW()) AS age,
         q.facility_key,q.facility,q.request_kind,q.state,q.submitted_at
         FROM anemia_line_delivery d LEFT JOIN anemia_contact_queue q ON q.receipt=d.receipt
         WHERE d.status='pending' AND d.next_at<=NOW() ORDER BY d.next_at,d.receipt LIMIT 20")->fetchAll(PDO::FETCH_ASSOC);
-    $route=$db->prepare("SELECT r.group_id,f.name FROM anemia_line_route r
-        JOIN anemia_network_facility f ON f.code=r.hcode AND f.kind='hospital' WHERE r.hcode=?");
+    $route=$db->prepare("SELECT r.group_id,f.name,(p.hcode IS NOT NULL) AS paused FROM anemia_line_route r
+        JOIN anemia_network_facility f ON f.code=r.hcode AND f.kind='hospital'
+        LEFT JOIN anemia_line_pause p ON p.hcode=r.hcode WHERE r.hcode=?");
     $finish=$db->prepare('UPDATE anemia_line_delivery SET status=?,http_status=? WHERE receipt=?');
     $retry=$db->prepare('UPDATE anemia_line_delivery SET attempts=attempts+1,http_status=?,next_at=TIMESTAMPADD(SECOND,?,NOW()) WHERE receipt=?');
     $token=anemiaServiceValue($settings,'ANEMIA_LINE_MESSAGING_TOKEN');
@@ -45,6 +48,10 @@ try {
         $destination=$route->fetch(PDO::FETCH_ASSOC);
         if (!$destination) {
             $finish->execute(['unrouted',null,$receipt]);
+            continue;
+        }
+        if ($destination['paused']) {
+            $finish->execute(['paused',null,$receipt]);
             continue;
         }
         $kind=$job['request_kind']==='appointment'?'ขอนัดตรวจ':'ขอติดต่อกลับ';

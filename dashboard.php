@@ -125,6 +125,9 @@ try {
     }
     $isAdmin = $identity['role'] === 'account_admin';
     $canManageAccess=$isAdmin || $identity['role']==='regional_admin';
+    $canViewServices=$canManageAccess;
+    $serviceLineGrant=$identity['role']==='regional_admin'
+        ?['scope_kind'=>'region','scope_code'=>(int)$identity['region']]:null;
     $canChooseRegion = $isAdmin || $identity['role'] === 'central_report';
     $roleLabel = $isAdmin ? ($staff==='admin'?'ผู้ดูแลระบบหลัก':'ผู้ดูแลระบบ · ทีมพัฒนา') : ANEMIA_REPORT_ROLES[$identity['role']];
     $schoolSummaryRequest=$view==='overview' && $_SERVER['REQUEST_METHOD']==='GET' && ($_GET['school_summary']??'')==='1';
@@ -177,7 +180,7 @@ try {
     $canQueue=$isAdmin || ($grant['scope_kind']??'')==='facility';
     $canNetwork=$isAdmin || in_array($grant['scope_kind']??'',['region','province','district','facility'],true);
     [$queueScope,$queueParams]=anemiaQueueNetworkScope($isAdmin,$grant);
-    if (($view==='access' && !$canManageAccess) || (in_array($view,['assessment','audit','sample','release','sample-settings','services','voice-coach','members','programme-report'],true) && !$isAdmin) ||
+    if (($view==='services' && !$canViewServices) || ($view==='access' && !$canManageAccess) || (in_array($view,['assessment','audit','sample','release','sample-settings','voice-coach','members','programme-report'],true) && !$isAdmin) ||
         (in_array($view,['contact-queue','scan-request','scanner-install'],true) && !$canQueue) || ($view==='network' && !$canNetwork)) {
         http_response_code(403); exit('บัญชีนี้ไม่มีสิทธิ์เข้าหน้านี้');
     }
@@ -461,18 +464,19 @@ try {
         unset($_SESSION['network_notice']);
     }
     if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['line_action']) &&
-        (($view==='services' && $isAdmin && ($_GET['service']??'')==='line-messaging') ||
+        (($view==='services' && $canViewServices && ($_GET['service']??'')==='line-messaging') ||
          ($view==='network' && ($_GET['network_tab']??'')==='line'))) {
         $action=$_POST['line_action'];
-        if ((!$isAdmin && !in_array($grant['scope_kind']??'',['region','province','district'],true)) ||
+        $lineGrant=$view==='services'?$serviceLineGrant:$grant;
+        if ((!$isAdmin && !in_array($lineGrant['scope_kind']??'',['region','province','district'],true)) ||
             !is_string($_POST['csrf']??null) || !hash_equals($token,$_POST['csrf']) ||
-            !in_array($action,['line-link','line-unlink'],true)) {
+            !in_array($action,['line-link','line-unlink','line-pause','line-resume'],true)) {
             http_response_code(403); exit('ไม่มีสิทธิ์ดำเนินการหรือคำขอหมดอายุ');
         }
         require_once __DIR__.'/_private/service-settings.php';
         require_once __DIR__.'/_private/line-messaging.php';
         try {
-            $_SESSION['line_notice']=anemiaLineSaveRoute($db,$isAdmin,$grant,$_POST);
+            $_SESSION['line_notice']=anemiaLineSaveRoute($db,$isAdmin,$lineGrant,$_POST);
         } catch (DomainException $error) {
             $_SESSION['line_notice']=$error->getMessage();
         }
@@ -999,6 +1003,7 @@ $tabs['mobile'] = 'Anemia Staff';
 $tabs['scanner-install'] = 'ติดตั้งแอปสแกน QR';
 if ($isAdmin) $tabs += ['assessment'=>'แบบประเมิน','access'=>'จัดการสิทธิ์','audit'=>'ประวัติสิทธิ์','release'=>'เวอร์ชันและอัปเดต','sample-settings'=>'จัดการข้อมูล','services'=>'การเชื่อมต่อบริการ','contact-queue'=>'คำขอนัดและติดต่อกลับ','scan-request'=>'สแกน QR คำขอ'];
 if ($canManageAccess) $tabs['access']='จัดการสิทธิ์';
+if ($canViewServices) $tabs['services']='การเชื่อมต่อบริการ';
 if ($canQueue) $tabs += ['contact-queue'=>'คำขอนัดและติดต่อกลับ','scan-request'=>'สแกน QR คำขอ'];
 if ($isAdmin) $tabs['programme-report']='ผลการเรียนรู้';
 if ($canNetwork) $tabs['network']='เครือข่ายหน่วยบริการ';

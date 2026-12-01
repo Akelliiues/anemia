@@ -1,7 +1,7 @@
 <?php
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
 $services=anemiaServiceDefinitions();
-$serviceTab=is_string($_GET['service']??null) && isset($services[$_GET['service']]) ? $_GET['service'] : 'otp';
+$serviceTab=is_string($_GET['service']??null) && isset($services[$_GET['service']]) ? $_GET['service'] : ($isAdmin?'otp':'line-messaging');
 $serviceNotice=$_SESSION['service_notice']??'';
 unset($_SESSION['service_notice']);
 [$serviceName,$serviceIcon,$serviceFields]=$services[$serviceTab];
@@ -25,6 +25,7 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
  <div class="service-heading"><h2><?= esc($serviceName) ?></h2>
  <span class="service-status"><?= !$ready?'รอตั้งค่า':($mode==='live'?($serviceTab==='line-messaging'?'เปิดใช้งานจริง':'เปิดใช้จริง · ควรทดสอบจากหน้าบ้าน'):'ตั้งค่าครบ') ?></span></div>
  <?php if ($serviceNotice!==''): ?><p class="notice" role="status"><?= esc($serviceNotice) ?></p><?php endif; ?>
+ <?php if ($isAdmin): ?>
  <?php if (isset($settings['updated_at'])): ?><p class="service-meta">อัปเดตล่าสุด <?= esc(workspaceThaiShortDate($settings['updated_at'])) ?> โดย <?= esc($settings['updated_by']) ?></p><?php endif; ?>
  <?php if (anemiaServiceKey()===null): ?><p class="notice">ตั้งค่า ANEMIA_SERVICE_SETTINGS_KEY บนโฮสต์เพื่อเปิดการบันทึก</p><?php endif; ?>
  <?php if (!function_exists('curl_init')): ?><p class="notice">เปิด PHP cURL บนโฮสต์ก่อนเชื่อมต่อบริการ</p><?php endif; ?>
@@ -79,28 +80,38 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
   <div class="network-actions"><button class="action primary" type="submit" name="service_action" value="save" <?= anemiaServiceKey()===null?'disabled':'' ?>><?= workspaceIcon('save') ?>บันทึกการตั้งค่า</button></div>
  </form>
  <?php if ($serviceTab==='line-messaging'): ?></dialog><?php endif; ?>
+ <?php endif; ?>
+ <?php if (!$isAdmin && $serviceTab!=='line-messaging'): ?><p class="notice">ผู้ดูแลระบบส่วนกลางเป็นผู้ตั้งค่าบริการนี้</p><?php endif; ?>
  <?php if ($serviceTab==='line-messaging'):
     require_once __DIR__.'/line-messaging.php';
+    $lineGrant=$serviceLineGrant;
     require __DIR__.'/line-hospitals-view.php';
-    $delivery=isset($settings['updated_at'])
-        ?$db->query("SELECT receipt,status FROM anemia_line_delivery ORDER BY created_at DESC,receipt DESC LIMIT 12")->fetchAll(PDO::FETCH_ASSOC)
-        :[];
+    $delivery=[];
+    if (isset($settings['updated_at'])) {
+        [$deliveryScope,$deliveryParams]=anemiaManageNetworkScope($isAdmin,$lineGrant);
+        $recent=$db->prepare("SELECT d.receipt,d.status,f.name FROM anemia_line_delivery d
+            JOIN anemia_contact_queue q ON q.receipt=d.receipt
+            JOIN anemia_network_facility f ON f.facility_key=q.facility_key
+            WHERE ($deliveryScope) ORDER BY d.created_at DESC,d.receipt DESC LIMIT 12");
+        $recent->execute($deliveryParams);
+        $delivery=$recent->fetchAll(PDO::FETCH_ASSOC);
+    }
  ?>
   <?php if ($delivery): ?>
    <h3>สถานะการส่งล่าสุด</h3>
    <ul><?php foreach ($delivery as $item): ?>
-    <li><?= esc($item['receipt']) ?> · <?= esc(['pending'=>'รอส่ง','sent'=>'LINE รับข้อความแล้ว','unrouted'=>'ยังไม่มีปลายทาง','failed'=>'ส่งไม่สำเร็จ','cancelled'=>'ยกเลิก'][$item['status']] ?? $item['status']) ?></li>
+    <li><?= esc($item['name']) ?> · <?= esc($item['receipt']) ?> · <?= esc(['pending'=>'รอส่ง','sent'=>'LINE รับข้อความแล้ว','unrouted'=>'ยังไม่มีปลายทาง','failed'=>'ส่งไม่สำเร็จ','cancelled'=>'ยกเลิก','paused'=>'หน่วยบริการพักแจ้งเตือน'][$item['status']] ?? $item['status']) ?></li>
    <?php endforeach; ?></ul>
   <?php endif; ?>
  <?php endif; ?>
- <?php if ($serviceTab==='facebook' && $ready): ?>
+ <?php if ($isAdmin && $serviceTab==='facebook' && $ready): ?>
   <form class="network-actions" method="post">
    <input type="hidden" name="csrf" value="<?= esc($token) ?>">
    <input type="hidden" name="service" value="facebook">
    <button class="action" type="submit" name="service_action" value="facebook-check"><?= workspaceIcon('check') ?>ตรวจค่าที่บันทึกกับ Meta</button>
   </form>
  <?php endif; ?>
- <?php if ($serviceTab==='otp' && $ready && in_array($mode,['test','live'],true)): ?>
+ <?php if ($isAdmin && $serviceTab==='otp' && $ready && in_array($mode,['test','live'],true)): ?>
   <h3>ทดสอบส่งและตรวจรหัส SMS</h3>
   <?php if (isset($_SESSION['service_otp_verified_at'])): ?><p>ยืนยันรหัสทดสอบล่าสุด <?= esc(workspaceThaiShortDate(date('c',$_SESSION['service_otp_verified_at']))) ?> เวลา <?= esc(date('H:i',$_SESSION['service_otp_verified_at'])) ?> น.</p><?php endif; ?>
   <form class="network-form service-test-form" method="post">

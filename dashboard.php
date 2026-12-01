@@ -1100,7 +1100,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v229">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v230">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1494,22 +1494,17 @@ function workspaceInfo(string $page, ?array $release = null): void
   <?php
   $provinceByCode=array_column($provinces,null,'code');
   $accountGroups=[];
+  $provincesByRegion=[];
+  foreach ($provinces as $province) {
+      $provincesByRegion[(int)$province['region']][$province['code']]=$province;
+  }
   foreach ($accessAccounts as $account) {
       $key=$account['role']==='account_admin' ? 0 : (int)($account['region']??$provinceByCode[$account['province_code']??'']['region']??14);
-      $accountGroups[$key][]=$account;
+      $accountGroups[$key][$account['province_code']??''][]=$account;
   }
-  ksort($accountGroups,SORT_NUMERIC);
-  ?>
-  <?php foreach ($accountGroups as $key=>$group):
-    usort($group,static fn(array $a,array $b): int=>(!empty($a['province_code']) <=> !empty($b['province_code']))
-        ?: strcmp($provinceByCode[$a['province_code']??'']['name']??'',$provinceByCode[$b['province_code']??'']['name']??'')
-        ?: strcmp($a['username'],$b['username']));
-    $groupTitle=match ($key) {0=>'ผู้ดูแลระบบหลัก',14=>'บัญชีที่ไม่ได้กำหนดเขต',default=>zoneLabel($key)};
-  ?>
-  <section aria-labelledby="access-region-<?= $key ?>">
-   <h2 id="access-region-<?= $key ?>"><?= esc($groupTitle) ?> <small><?= count($group) ?> บัญชี</small></h2>
-   <div class="admin-accounts hosted-access-accounts">
-  <?php foreach ($group as $account):
+  $keys=array_unique([...array_keys($accountGroups),...array_keys($provincesByRegion)]);
+  sort($keys,SORT_NUMERIC);
+  $renderAccount=static function(array $account) use ($provinceByCode,$sampleMode): void {
     $province=$provinceByCode[$account['province_code']??'']??null;
     $accountRegion=(int)($account['region']??$province['region']??0);
     $roleLabel=ANEMIA_REPORT_ROLES[$account['role']]??'ผู้ดูแลระบบหลัก';
@@ -1526,8 +1521,47 @@ function workspaceInfo(string $page, ?array $release = null): void
      <small data-access-description><?= esc($roleLabel) ?><?= $scopeLabelText!==''?' · '.esc($scopeLabelText):'' ?></small>
     </span>
    </button>
-  <?php endforeach; ?>
+  <?php }; ?>
+  <?php foreach ($keys as $key):
+    $group=$accountGroups[$key]??[];
+    $regionProvinces=$provincesByRegion[$key]??[];
+    $groupTitle=match ($key) {0=>'ผู้ดูแลระบบหลัก',14=>'บัญชีที่ไม่ได้กำหนดเขต',default=>zoneLabel($key)};
+    $accountCount=array_sum(array_map('count',$group));
+    $regionalAccounts=$regionProvinces?($group['']??[]):array_merge([], ...array_values($group));
+  ?>
+  <section class="<?= $regionProvinces?'access-region-tree':'' ?>" aria-labelledby="access-region-<?= $key ?>">
+   <div class="access-region-root">
+    <h2 id="access-region-<?= $key ?>"><?= esc($groupTitle) ?> <small><?= $regionProvinces?$accountCount-count($regionalAccounts):$accountCount ?> <?= $regionProvinces?'บัญชีจังหวัด':'บัญชี' ?></small></h2>
+    <?php if ($regionalAccounts): ?>
+     <div class="admin-accounts hosted-access-accounts">
+      <?php foreach ($regionalAccounts as $account) $renderAccount($account); ?>
+     </div>
+    <?php endif; ?>
    </div>
+   <?php if ($regionProvinces): ?>
+   <ul class="access-province-branches">
+    <?php foreach ($regionProvinces as $code=>$province): $provinceAccounts=$group[$code]??[]; ?>
+    <li>
+     <div class="access-province-heading">
+      <?php if ($provinceAccounts): ?>
+       <details>
+        <summary><strong><?= esc($province['name']) ?></strong> <small><?= count($provinceAccounts) ?> บัญชี</small></summary>
+        <div class="admin-accounts hosted-access-accounts">
+         <?php foreach ($provinceAccounts as $account) $renderAccount($account); ?>
+        </div>
+       </details>
+      <?php else: ?>
+       <span><strong><?= esc($province['name']) ?></strong> <small>ยังไม่มีบัญชี</small></span>
+      <?php endif; ?>
+      <?php if (!$sampleMode): ?>
+       <button type="button" class="action" data-add-province="<?= esc((string)$code) ?>" data-add-region="<?= $key ?>"
+        aria-haspopup="dialog" aria-label="เพิ่มบัญชีจังหวัด<?= esc($province['name']) ?>"><?= workspaceIcon('plus') ?></button>
+      <?php endif; ?>
+     </div>
+    </li>
+    <?php endforeach; ?>
+   </ul>
+   <?php endif; ?>
   </section>
   <?php endforeach; ?>
   </div>
@@ -1591,6 +1625,19 @@ function workspaceInfo(string $page, ?array $release = null): void
   const accessDialog=document.getElementById('access-account-dialog');
   const accessForm=document.getElementById('access-account-form');
   document.getElementById('access-account-list').addEventListener('click',event=>{
+   const add=event.target.closest('[data-add-province]');
+   if(add&&createAccessForm){
+    const fields=createAccessForm.elements;
+    createAccessForm.reset();
+    fields.role.value='provincial_report';
+    fields.role.dispatchEvent(new Event('change'));
+    fields.region.value=add.dataset.addRegion;
+    fields.region.dispatchEvent(new Event('change'));
+    fields.province.value=add.dataset.addProvince;
+    document.getElementById('access-create-trigger').click();
+    document.getElementById('access-username-template').click();
+    return;
+   }
    const account=event.target.closest('[data-username]');
    if(!account)return;
    const {username,role,region,province,enabled,editable}=account.dataset;

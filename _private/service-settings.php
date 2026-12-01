@@ -15,6 +15,9 @@ function anemiaServiceDefinitions(): array
             'ANEMIA_LINE_CLIENT_ID'=>['Channel ID',false],
             'ANEMIA_LINE_CLIENT_SECRET'=>['Channel Secret',true],
         ]],
+        'line-messaging'=>['LINE แจ้งเตือน','message',[
+            'ANEMIA_LINE_MESSAGING_TOKEN'=>['Channel Access Token',true],
+        ]],
         'google'=>['Google','login',[
             'ANEMIA_GOOGLE_CLIENT_ID'=>['OAuth Client ID',false],
             'ANEMIA_GOOGLE_CLIENT_SECRET'=>['Client Secret',true],

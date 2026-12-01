@@ -17,6 +17,10 @@ function loginRequired(): never
         'scanner-install'=>'?next=unit-install','mobile'=>'?next=mobile',
         'contact-queue'=>($_GET['app']??'')==='staff'?'?next=mobile':'',default=>'',
     };
+    $receipt=$_GET['request']??null;
+    if (($_GET['view']??'')==='contact-queue' && is_string($receipt) && preg_match('/^AN-[0-9A-F]{16}$/D',$receipt)) {
+        $next='?next=request&request='.$receipt;
+    }
     header('Location: login'.$next, true, 303);
     exit;
 }
@@ -652,10 +656,17 @@ try {
                 $action=$_POST['service_action']??'';
                 if ($action==='save') {
                     usageAuditEnsure($db);
+                    if ($service==='line-messaging') {
+                        require_once __DIR__.'/_private/line-messaging.php';
+                        anemiaLineEnsure($db);
+                    }
                     anemiaSaveService($service,$_POST,$staff);
                     usageAuditWrite($db,$identity,'data-change','service-'.$service);
                     if ($service==='otp') unset($_SESSION['service_otp_test'],$_SESSION['service_otp_verified_at']);
                     $_SESSION['service_notice']='บันทึกค่าบริการแล้ว';
+                } elseif ($service==='line-messaging' && in_array($action,['line-link','line-unlink'],true)) {
+                    require_once __DIR__.'/_private/line-messaging.php';
+                    $_SESSION['service_notice']=anemiaLineSaveRoute($db,$_POST);
                 } elseif ($service==='facebook' && $action==='facebook-check') {
                     $_SESSION['service_notice']=anemiaTestFacebook();
                 } elseif ($service==='otp' && in_array($action,['otp-send','otp-check'],true)) {

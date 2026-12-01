@@ -139,6 +139,11 @@ try {
     }
     $save=$db->prepare('INSERT INTO anemia_contact_queue (receipt,facility,facility_key,request_kind,contact_name,phone,preferred_date,submitted_at) VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE receipt=receipt');
     $save->execute([$receipt,$pending['facility'],$pending['facility_key']??null,$pending['kind'],$pending['name'],$pending['number'],$pending['date'],date('Y-m-d H:i:s')]);
+    if ($save->rowCount()===1 && (anemiaServiceSettings('line-messaging')['mode']??'off')==='live') {
+        require_once __DIR__.'/_private/line-messaging.php';
+        $db->prepare('INSERT INTO anemia_line_delivery (receipt,retry_key) VALUES (?,?)')
+            ->execute([$receipt,anemiaLineRetryKey()]);
+    }
     $db->commit();
     unset($_SESSION['pending_contact_request']);
     $_SESSION['completed_contact_request']=['receipt'=>$receipt,'token'=>$token,'until'=>time()+600];

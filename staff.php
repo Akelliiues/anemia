@@ -20,6 +20,10 @@ $afterLogin = match ($_GET['next'] ?? '') {
     'mobile'=>'dashboard.php?view=mobile',
     default=>'dashboard.php',
 };
+$receipt=$_GET['request']??null;
+if (($_GET['next']??'')==='request' && is_string($receipt) && preg_match('/^AN-[0-9A-F]{16}$/D',$receipt)) {
+    $afterLogin='dashboard.php?view=contact-queue&request='.$receipt;
+}
 $fault = '';
 $message = '';
 $token = '';

@@ -1148,7 +1148,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v243">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v244">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -2009,9 +2009,16 @@ function workspaceInfo(string $page, ?array $release = null): void
     </dl>
     <form method="post" class="sample-setting-form sample-display-form">
      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-     <label>การแสดงข้อมูลจำลอง<select name="sample_enabled"><option value="1" <?= $sampleEnabled?'selected':'' ?>>เปิดให้ดูข้อมูลจำลอง</option><option value="0" <?= !$sampleEnabled?'selected':'' ?>>ปิดข้อมูลจำลอง</option></select></label>
-     <label class="sample-all-regions"><input type="checkbox" name="sample_all_regions" value="1" <?= $sampleAllRegions ? 'checked' : '' ?>>
-      <span><strong>จำลองเปิดใช้งานครบ 13 เขตสุขภาพ</strong><small>แสดงสถานะเปิดครบ 77 จังหวัดในทะเบียนตัวอย่าง</small></span>
+     <input type="hidden" name="sample_enabled" value="0">
+     <label class="sample-option-switch">
+      <span><strong>แสดงข้อมูลจำลอง</strong></span>
+      <input type="checkbox" role="switch" name="sample_enabled" value="1" <?= $sampleEnabled?'checked':'' ?>>
+      <span class="sample-option-track" aria-hidden="true"></span>
+     </label>
+     <label class="sample-option-switch">
+      <span><strong>จำลองครบ 13 เขตสุขภาพ</strong><small>แสดงสถานะเปิดครบ 77 จังหวัดในทะเบียนตัวอย่าง</small></span>
+      <input type="checkbox" role="switch" name="sample_all_regions" value="1" <?= $sampleAllRegions?'checked':'' ?>>
+      <span class="sample-option-track" aria-hidden="true"></span>
      </label>
      <button class="action primary" type="submit"><?= workspaceIcon('save') ?>บันทึกการแสดงผล</button>
     </form>

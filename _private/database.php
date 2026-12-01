@@ -14,11 +14,12 @@ function anemiaDatabase(array $settings): PDO
 function initializeAnemia(PDO $db, array $settings): void
 {
     $db->exec("CREATE TABLE IF NOT EXISTS anemia_schema (version INTEGER PRIMARY KEY) ENGINE=InnoDB");
-    if ($db->query('SELECT version FROM anemia_schema WHERE version=40')->fetchColumn()) return;
+    if ($db->query('SELECT version FROM anemia_schema WHERE version=41')->fetchColumn()) return;
     $lock = $db->query("SELECT GET_LOCK(CONCAT(DATABASE(), ':anemia-schema'), 10)")->fetchColumn();
     if ((int)$lock !== 1) throw new RuntimeException('migration lock unavailable');
     try {
-        if ($db->query('SELECT version FROM anemia_schema WHERE version=40')->fetchColumn()) return;
+        if ($db->query('SELECT version FROM anemia_schema WHERE version=41')->fetchColumn()) return;
+        if (!$db->query('SELECT version FROM anemia_schema WHERE version=40')->fetchColumn()) {
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=24')->fetchColumn()) {
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=1')->fetchColumn()) {
         $db->exec("CREATE TABLE IF NOT EXISTS anemia_province (
@@ -277,6 +278,28 @@ function initializeAnemia(PDO $db, array $settings): void
             $db->exec('ALTER TABLE anemia_staff ADD credential_epoch INT UNSIGNED NOT NULL DEFAULT 0');
         }
         $db->exec('INSERT IGNORE INTO anemia_schema (version) VALUES (40)');
+        }
+        $db->beginTransaction();
+        $missing=$db->query("SELECT p.code FROM anemia_province p WHERE NOT EXISTS (
+            SELECT 1 FROM anemia_staff_access a JOIN anemia_staff s ON s.username=a.username
+            WHERE a.province_code=p.code AND s.role='provincial_report') ORDER BY p.code")->fetchAll(PDO::FETCH_COLUMN);
+        $exists=$db->prepare('SELECT 1 FROM anemia_staff WHERE username=?');
+        $staff=$db->prepare("INSERT INTO anemia_staff (username,salt,password_hash,role,enabled,must_change_password)
+            VALUES (?,?,?,'provincial_report',0,1)");
+        $scope=$db->prepare('INSERT INTO anemia_staff_access (username,province_code) VALUES (?,?)');
+        foreach ($missing as $code) {
+            $base='anemia-p'.$code;
+            $username=$base;
+            for ($suffix=1;;$suffix++) {
+                $exists->execute([$username]);
+                if (!$exists->fetchColumn()) break;
+                $username=$base.'-'.sprintf('%02d',$suffix);
+            }
+            $staff->execute([$username,bin2hex(random_bytes(24)),bin2hex(random_bytes(32))]);
+            $scope->execute([$username,$code]);
+        }
+        $db->exec('INSERT INTO anemia_schema (version) VALUES (41)');
+        $db->commit();
     } catch (Throwable $error) {
         if ($db->inTransaction()) $db->rollBack();
         throw $error;

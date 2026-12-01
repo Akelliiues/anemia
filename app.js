@@ -783,22 +783,18 @@ function facilityRequestForm(site,kind,bookingTrial=false){
    <button class="action" type="button" data-go="edit-request-phone">${icon('arrow')}${bookingTrial?'กลับไปแก้วันที่หรือขอรหัสใหม่':'แก้ข้อมูลหรือขอรหัสใหม่'}</button></div>
   </fieldset>
  </form>`;
- if(!appointment){
-  set(panel(`${backRow()}${pageHeading('phone','ฝากเบอร์ให้ติดต่อกลับ',siteName)}${formMarkup}`));
-  return;
- }
  main.insertAdjacentHTML('beforeend',`<dialog class="signal-dialog facility-request-dialog" id="facility-request-dialog" aria-labelledby="facility-request-title">
   <header class="facility-request-heading">
-   ${box('calendar')}
-   <div><h2 id="facility-request-title">${bookingTrial?'ทดลองขอนัดตรวจ':'ขอนัดเข้าตรวจ'}</h2>
+   ${box(appointment?'calendar':'phone')}
+   <div><h2 id="facility-request-title">${bookingTrial?'ทดลองขอนัดตรวจ':appointment?'ขอนัดเข้าตรวจ':'ฝากเบอร์ให้ติดต่อกลับ'}</h2>
    <p data-request-facility-name>${siteName}</p></div>
-   <form method="dialog"><button type="submit" class="action" aria-label="ปิดแบบฟอร์มขอนัด" autofocus>${icon('close')}</button></form>
+   <form method="dialog"><button type="submit" class="action" aria-label="ปิดแบบฟอร์ม" autofocus>${icon('close')}</button></form>
   </header>
   ${formMarkup}
  </dialog>`);
  const dialog=main.querySelector('#facility-request-dialog');
  const form=dialog.querySelector('#facility-request-form');
- renderRequestCalendar(form.querySelector('.request-calendar'));
+ if(appointment)renderRequestCalendar(form.querySelector('.request-calendar'));
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.addEventListener('cancel',event=>{
   if(form.dataset.busy==='1')event.preventDefault();

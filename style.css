@@ -844,7 +844,7 @@ main:has(.floating-next) { padding-right:max(52px,env(safe-area-inset-right)); }
 
 .admin-region-bar > span:first-child { white-space:nowrap; }
 .hosted-workspace a.action { display:inline-flex; text-decoration:none; }
-.hosted-workspace .admin-content a.action {
+.hosted-workspace .admin-content :is(a,summary:where(.report-download-menu > summary)).action {
  min-height:44px;
  padding:9px 13px;
  border:1px solid var(--soft-edge,var(--line));
@@ -852,10 +852,10 @@ main:has(.floating-next) { padding-right:max(52px,env(safe-area-inset-right)); }
  color:var(--ink);
  line-height:1.4;
 }
-.hosted-workspace .admin-content a.action.primary {border-color:transparent;color:#fff;}
-.hosted-workspace .admin-content a.action:not(.primary):hover {background-color:var(--soft-active,#eee8fa);}
-.hosted-workspace .admin-content a.action.primary:hover {filter:brightness(1.1);}
-.hosted-workspace .admin-content a.action:focus-visible {outline:2px solid var(--violet);outline-offset:2px;}
+.hosted-workspace .admin-content :is(a,summary:where(.report-download-menu > summary)).action.primary {border-color:transparent;color:#fff;}
+.hosted-workspace .admin-content :is(a,summary:where(.report-download-menu > summary)).action:not(.primary):hover {background-color:var(--soft-active,#eee8fa);}
+.hosted-workspace .admin-content :is(a,summary:where(.report-download-menu > summary)).action.primary:hover {filter:brightness(1.1);}
+.hosted-workspace .admin-content :is(a,summary:where(.report-download-menu > summary)).action:focus-visible {outline:2px solid var(--violet);outline-offset:2px;}
 
 .hosted-logout { justify-self:end; }
 .hosted-logout-button.action { background:#ffffff16; border-color:#ffffff66; color:white; }

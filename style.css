@@ -3209,6 +3209,14 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 
 
 
+.sample-data-metrics {display:flex;flex-wrap:wrap;gap:.55rem;margin:.8rem 0;}
+.sample-data-metrics > div {flex:0 1 11rem;padding:.4rem .7rem;border:1px solid var(--soft-edge,var(--line));border-radius:.7rem;background:color-mix(in srgb,var(--violet) 5%,var(--soft-surface));}
+.sample-data-metrics dt {color:var(--muted);font-size:.85rem;}
+.sample-data-metrics dd {margin:0;color:var(--violet);font-size:1.3rem;font-weight:750;line-height:1.3;}
+.sample-data-metrics small {color:var(--muted);font-size:.8rem;font-weight:500;}
+.sample-settings-layout .demo-data-actions {gap:.45rem;}
+.sample-settings-layout .demo-data-actions summary.action {min-height:44px;padding:9px 13px;border:1px solid var(--soft-edge,var(--line));border-radius:12px;background:var(--soft-surface);box-shadow:var(--soft-raised);}
+.sample-settings-layout .demo-data-actions summary.action:hover {background:var(--soft-active);}
 .sample-settings-layout .sample-display-form {
  grid-template-columns:minmax(0,16rem) minmax(0,24rem) max-content;
  align-items:end;

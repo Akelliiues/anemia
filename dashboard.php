@@ -1148,7 +1148,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v242">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v243">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -2003,7 +2003,10 @@ function workspaceInfo(string $page, ?array $release = null): void
      <span class="sample-state<?= $sampleEnabled ? ' is-enabled' : '' ?>"><?= workspaceIcon($sampleEnabled ? 'ready' : 'power') ?><?= $sampleEnabled ? 'เปิดใช้งาน' : 'ปิดใช้งาน' ?></span>
     </div>
     <?php if ($sampleSettingSaved): ?><p class="sample-saved" role="status"><?= workspaceIcon('ready') ?><?= match ($sampleSettingSaved) {'generate'=>'สร้างข้อมูลและเปิดโหมดจำลองแล้ว','clear'=>'ล้างข้อมูลจำลองและปิดโหมดจำลองแล้ว',default=>'บันทึกการตั้งค่าแล้ว'} ?></p><?php endif; ?>
-    <p>รายงานจำลอง <strong><?= number_format($demoReportCount) ?></strong> ชุด · คำขอในคิวทดสอบ <strong><?= number_format($demoQueueCount) ?></strong> รายการ</p>
+    <dl class="sample-data-metrics">
+     <div><dt>รายงานจำลอง</dt><dd><?= number_format($demoReportCount) ?> <small>ชุด</small></dd></div>
+     <div><dt>คำขอในคิวทดสอบ</dt><dd><?= number_format($demoQueueCount) ?> <small>รายการ</small></dd></div>
+    </dl>
     <form method="post" class="sample-setting-form sample-display-form">
      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
      <label>การแสดงข้อมูลจำลอง<select name="sample_enabled"><option value="1" <?= $sampleEnabled?'selected':'' ?>>เปิดให้ดูข้อมูลจำลอง</option><option value="0" <?= !$sampleEnabled?'selected':'' ?>>ปิดข้อมูลจำลอง</option></select></label>

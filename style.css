@@ -3216,9 +3216,10 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .sample-settings-layout .demo-data-actions summary.action:hover {background:var(--soft-active);}
 .sample-settings-layout .sample-display-form {
  grid-template-columns:minmax(0,16rem) minmax(0,24rem) max-content;
- align-items:end;
+ align-items:stretch;
 }
 .sample-display-form label.sample-option-switch {position:relative;display:flex;align-items:center;justify-content:space-between;gap:.65rem;min-height:3.25rem;padding:.4rem .65rem;border:1px solid var(--line);border-radius:.75rem;cursor:pointer;}
+.sample-settings-layout .sample-display-form > .action {height:auto;min-height:3.25rem;}
 .sample-option-switch small {display:block;color:var(--muted);font-weight:400;}
 .sample-option-switch input {position:absolute;opacity:0;inline-size:1px;block-size:1px;}
 .sample-option-track {display:flex;align-items:center;flex:none;inline-size:2.55rem;block-size:1.4rem;padding:.16rem;border-radius:2rem;background:#6a7183;transition:background-color .16s ease;}

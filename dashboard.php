@@ -1082,7 +1082,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v224">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v225">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1737,22 +1737,6 @@ function workspaceInfo(string $page, ?array $release = null): void
   ?>
   <?php elseif ($view === 'sample-settings'): ?>
   <div class="sample-settings-layout">
-   <section class="card admin-report sample-setting-card" id="video-storage">
-    <div class="sample-section-heading">
-     <span class="iconbox"><?= workspaceIcon('file') ?></span>
-     <div><h2>ที่เก็บวิดีโอคลังความรู้</h2><p>ระบบสร้างโฟลเดอร์ให้เมื่อบันทึกการตั้งค่า วิดีโอเดิมยังเปิดจากตำแหน่งเดิมได้</p></div>
-    </div>
-    <?php if ($videoStorageNotice!==''): ?><p class="notice" role="status"><?= esc($videoStorageNotice) ?></p><?php endif; ?>
-    <form method="post" class="sample-setting-form">
-     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-     <input type="hidden" name="settings_action" value="video-storage">
-     <label>ตำแหน่งสำหรับไฟล์อัปโหลดใหม่<select name="storage_key">
-      <option value="inside" <?= $videoStorageInside?'selected':'' ?>>เก็บในโปรเจค</option>
-      <option value="default" <?= !$videoStorageInside?'selected':'' ?>>เก็บนอกโปรเจค</option>
-     </select></label>
-     <button class="action primary" type="submit"><?= workspaceIcon('save') ?>บันทึกที่เก็บวิดีโอ</button>
-    </form>
-   </section>
    <section class="card admin-report sample-setting-card">
     <div class="sample-section-heading">
      <span class="iconbox"><?= workspaceIcon('power') ?></span>
@@ -1797,6 +1781,22 @@ function workspaceInfo(string $page, ?array $release = null): void
     </div>
    </section>
    <?php endif; ?>
+   <section class="card admin-report sample-setting-card" id="video-storage">
+    <div class="sample-section-heading">
+     <span class="iconbox"><?= workspaceIcon('file') ?></span>
+     <div><h2>วิดีโอคลังความรู้</h2><p>ระบบสร้างโฟลเดอร์ให้เมื่อบันทึกการตั้งค่า วิดีโอเดิมยังเปิดจากตำแหน่งเดิมได้</p></div>
+    </div>
+    <?php if ($videoStorageNotice!==''): ?><p class="notice" role="status"><?= esc($videoStorageNotice) ?></p><?php endif; ?>
+    <form method="post" class="sample-setting-form">
+     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+     <input type="hidden" name="settings_action" value="video-storage">
+     <label>ตำแหน่งสำหรับไฟล์อัปโหลดใหม่<select name="storage_key">
+      <option value="inside" <?= $videoStorageInside?'selected':'' ?>>เก็บในโปรเจค</option>
+      <option value="default" <?= !$videoStorageInside?'selected':'' ?>>เก็บนอกโปรเจค</option>
+     </select></label>
+     <button class="action primary" type="submit"><?= workspaceIcon('save') ?>บันทึกที่เก็บวิดีโอ</button>
+    </form>
+   </section>
   </div>
   <?php elseif ($view === 'release'): ?>
   <section class="card admin-report">

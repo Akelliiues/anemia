@@ -1070,7 +1070,10 @@ details.hosted-region-progress {padding:.75rem 1rem;}
 .public-header .public-nav-links :is(button,a) {width:100%;text-align:start;white-space:normal;}
 [data-anemia-theme=dark] .public-nav-links {background:#292035;}
 
-.sample-settings-layout {display:grid;gap:1rem;}
+.sample-settings-layout {display:grid;gap:.7rem;}
+.sample-settings-layout .sample-setting-card {padding:clamp(.75rem,2vw,1.15rem);}
+.sample-settings-layout :is(.sample-setting-form,.sample-shortcuts) {margin-top:.65rem;}
+.sample-settings-layout .demo-data-actions {margin-block:.65rem;}
 .sample-section-heading {display:flex;align-items:flex-start;gap:.8rem;flex-wrap:wrap;}
 .sample-section-heading h2,.sample-section-heading p {margin:0;}
 .sample-section-heading p {margin-top:.2rem;color:var(--muted);}

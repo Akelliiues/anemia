@@ -1041,7 +1041,15 @@ function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLa
 }
 
 require __DIR__ . '/_private/icons.php';
-if (($_GET['format']??'')==='print' && in_array($view,['reports','evaluation'],true)) {
+$printReports=['reports'=>'รายงานจังหวัด','evaluation'=>'ผลประเมินโครงการ','activity'=>'สถิติการทำแบบประเมิน','programme-report'=>'ผลการเรียนรู้'];
+$selectedVersion??='';
+$printReportUrl=static function(string $report) use ($view,$region,$evaluationMonth,$evaluationAudience,$sampleMode,$selectedVersion): string {
+    $query=['view'=>$report,'format'=>'print','region'=>$region,'preview'=>$sampleMode?'sample':'live'];
+    if ($view===$report && $report!=='programme-report') $query['month']=$evaluationMonth;
+    if ($view===$report && $report==='evaluation') $query+=['audience'=>$evaluationAudience,'version'=>$selectedVersion];
+    return 'dashboard.php?'.http_build_query($query);
+};
+if (($_GET['format']??'')==='print' && isset($printReports[$view])) {
     require __DIR__.'/_private/report-print-view.php';
     exit;
 }
@@ -1180,6 +1188,16 @@ function workspaceInfo(string $page, ?array $release = null): void
        <a href="dashboard.php?view=<?= esc($key) ?>" <?= $view === $key ? 'aria-current="page"' : '' ?> <?php if (in_array($key,['about','team'],true)): ?>data-workspace-dialog="<?= esc($key) ?>" aria-haspopup="dialog"<?php endif; ?>><?= workspaceIcon($tabIcons[$key]) ?><?= esc($tabs[$key]) ?></a>
        <?php endif; ?>
       <?php endforeach; ?>
+      <?php if ($keys[0]==='reports'): ?>
+       <details class="hosted-history-menu">
+        <summary><?= workspaceIcon('print') ?> พิมพ์รายงาน <span class="hosted-history-caret" aria-hidden="true"></span></summary>
+        <div class="hosted-history-links">
+         <?php foreach (array_intersect_key($printReports,$tabs) as $report=>$name): ?>
+          <a href="<?= esc($printReportUrl($report)) ?>" target="_blank" rel="noopener"><?= workspaceIcon('print') ?><?= esc($name) ?></a>
+         <?php endforeach; ?>
+        </div>
+       </details>
+      <?php endif; ?>
       <?php if ($keys[0]==='guide'): ?>
        <a class="staff-install-action" href="staff-install.html" data-staff-install><?= workspaceIcon('download') ?>ติดตั้ง Anemia Staff</a>
       <?php endif; ?>
@@ -1307,6 +1325,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   <?php elseif ($view === 'schools'): ?>
    <?= $schoolContent ?>
   <?php elseif ($view === 'activity'): ?>
+  <div class="admin-report-toolbar no-print">
   <form class="admin-filters hosted-scope-filter hosted-filter-row" method="get"><input type="hidden" name="view" value="activity">
    <?php if ($canChooseRegion): ?><label>เขตสุขภาพ<select name="region"><option value="0">ทุกเขต</option>
     <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $region === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
@@ -1314,6 +1333,8 @@ function workspaceInfo(string $page, ?array $release = null): void
    <?php workspaceMonthFilters($activityMonth,false,'เดือนที่เริ่มประเมิน'); ?>
    <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดงข้อมูล</button>
   </form>
+  <a class="action" href="<?= esc($printReportUrl('activity')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a>
+  </div>
   <?php
    $activityCounts = $activity['counts'];
    $peak = max(1,$activityCounts['start'],...array_values($activityCounts));
@@ -1369,7 +1390,7 @@ function workspaceInfo(string $page, ?array $release = null): void
     <?php workspaceMonthFilters($reportMonth,false); ?>
     <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดง</button>
    </form>
-   <div class="actions"><?php if (!$sampleMode): ?><a class="action" href="dashboard.php?view=reports&amp;region=<?= $region ?>&amp;month=<?= esc($reportMonth) ?>&amp;download=csv"><?= workspaceIcon('download') ?>ดาวน์โหลด CSV</a><?php endif; ?><a class="action primary" href="dashboard.php?<?= esc(http_build_query(['view'=>'reports','region'=>$region,'month'=>$reportMonth,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener"><?= workspaceIcon('print') ?>พิมพ์รายงาน</a></div>
+   <div class="actions"><?php if (!$sampleMode): ?><a class="action" href="dashboard.php?view=reports&amp;region=<?= $region ?>&amp;month=<?= esc($reportMonth) ?>&amp;download=csv"><?= workspaceIcon('download') ?>ดาวน์โหลด CSV</a><?php endif; ?><a class="action primary" href="dashboard.php?<?= esc(http_build_query(['view'=>'reports','region'=>$region,'month'=>$reportMonth,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a></div>
   </div>
   <section class="card admin-report province-performance" aria-labelledby="province-performance-title">
    <h2 id="province-performance-title">ผลคัดกรองและการส่งต่อรายจังหวัด</h2>
@@ -1398,6 +1419,9 @@ function workspaceInfo(string $page, ?array $release = null): void
   <?php foreach ($provinces as $p): ?><tr><td><?= esc($p['code']) ?></td><th scope="row"><?= esc($p['name']) ?></th><td><?= esc(zoneLabel((int)$p['region'])) ?></td><td><?= (int)$p['enabled'] ? 'ตั้งสถานะเปิด' : 'ปิด' ?></td></tr><?php endforeach; ?>
   </tbody></table></div></details>
   <?php elseif ($view === 'programme-report'): ?>
+  <div class="actions no-print" style="justify-content:flex-end">
+   <a class="action" href="<?= esc($printReportUrl('programme-report')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a>
+  </div>
   <?php require __DIR__ . '/_private/school-summary-card.php'; ?>
   <section class="card admin-report">
    <h2>กิจกรรม 12 สัปดาห์ · รุ่นทั่วไป</h2>
@@ -1436,7 +1460,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   <div class="actions">
    <a class="action" href="feedback.php"><?= workspaceIcon('ready') ?>เปิดแบบประเมิน</a>
    <?php if (!$sampleMode): ?><a class="action primary" href="<?= esc($exportLink) ?>"><?= workspaceIcon('download') ?>ดาวน์โหลด CSV</a><?php endif; ?>
-   <a class="action" href="dashboard.php?<?= esc(http_build_query(['view'=>'evaluation','region'=>$region,'audience'=>$evaluationAudience,'month'=>$evaluationMonth,'version'=>$selectedVersion,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener"><?= workspaceIcon('print') ?>พิมพ์รายงาน</a>
+   <a class="action" href="dashboard.php?<?= esc(http_build_query(['view'=>'evaluation','region'=>$region,'audience'=>$evaluationAudience,'month'=>$evaluationMonth,'version'=>$selectedVersion,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a>
   </div></div>
   <p class="notice"><?= esc($identity['role']==='provincial_report'?($provinces[0]['name']??'จังหวัดที่รับผิดชอบ'):($region?zoneLabel($region):'ทุกเขตและผู้ไม่ระบุจังหวัด')) ?> · <?= esc(EVALUATION_AUDIENCES[$evaluationAudience]??'ทุกกลุ่ม') ?> · <?= esc($evaluationMonth ? workspaceThaiMonth($evaluationMonth) : 'ทุกเดือน') ?> · <?= esc($selectedVersion) ?></p>
   <div class="admin-kpis hosted-kpis">

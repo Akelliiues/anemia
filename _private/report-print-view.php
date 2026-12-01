@@ -1,10 +1,15 @@
 <?php
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
 $provinceDocument=$view==='reports';
-$reportTitle=$provinceDocument?'รายงานผลการคัดกรองและการส่งต่อรายจังหวัด':'รายงานผลการประเมินการใช้งาน';
-$period=$provinceDocument?$reportMonth:$evaluationMonth;
+$reportTitle=match ($view) {
+    'reports'=>'รายงานผลการคัดกรองและการส่งต่อรายจังหวัด',
+    'activity'=>'รายงานสถิติการทำแบบประเมิน',
+    'programme-report'=>'รายงานผลการเรียนรู้และกิจกรรม 12 สัปดาห์',
+    default=>'รายงานผลการประเมินการใช้งาน',
+};
+$period=match ($view) {'reports'=>$reportMonth,'activity'=>$activityMonth,'programme-report'=>'',default=>$evaluationMonth};
 $reportScope=$scopeName;
-if (!$provinceDocument && !$region && $identity['role']!=='provincial_report') $reportScope='ทุกเขตและผู้ไม่ระบุจังหวัด';
+if (in_array($view,['evaluation','activity'],true) && !$region && $identity['role']!=='provincial_report') $reportScope='ทุกเขตและผู้ไม่ระบุจังหวัด';
 ?>
 <!doctype html><html lang="th"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -19,8 +24,8 @@ if (!$provinceDocument && !$region && $identity['role']!=='provincial_report') $
 <main class="report-paper">
  <header class="report-paper-header">
   <h1><?= esc($reportTitle) ?></h1>
-  <p>พื้นที่ <?= esc($reportScope) ?> · ช่วงเวลา <?= esc($period?workspaceThaiMonth($period):'ทุกเดือน') ?></p>
-  <?php if (!$provinceDocument): ?><p>กลุ่มผู้ตอบ <?= esc(EVALUATION_AUDIENCES[$evaluationAudience]??'ทุกกลุ่ม') ?> · รุ่นแบบประเมิน <?= esc($selectedVersion) ?></p><?php endif; ?>
+  <p>พื้นที่ <?= esc($reportScope) ?><?php if ($view!=='programme-report'): ?> · ช่วงเวลา <?= esc($period?workspaceThaiMonth($period):'ทุกเดือน') ?><?php endif; ?></p>
+  <?php if ($view==='evaluation'): ?><p>กลุ่มผู้ตอบ <?= esc(EVALUATION_AUDIENCES[$evaluationAudience]??'ทุกกลุ่ม') ?> · รุ่นแบบประเมิน <?= esc($selectedVersion) ?></p><?php endif; ?>
   <p>แหล่งข้อมูล <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?> · จัดทำ <?= esc(workspaceThaiShortDate(date('c')).' เวลา '.date('H:i').' น.') ?></p>
  </header>
  <?php if ($provinceDocument): ?>
@@ -35,6 +40,45 @@ if (!$provinceDocument && !$region && $identity['role']!=='provincial_report') $
    <?php if (!$provinceReport): ?><tr><td colspan="11">ไม่มีจังหวัดในขอบเขตที่เลือก</td></tr><?php endif; ?></tbody>
   </table>
   <p class="report-note">ผลคัดกรองนับตามเดือนที่เริ่มและจังหวัดที่ผู้ใช้ระบุ ผลส่งต่อนับตามเดือนที่ส่งคำขอและจังหวัดของหน่วยบริการในทะเบียน โดยแสดงผลติดตามล่าสุดของคำขอในเดือนนั้น ยอดทั้งสองส่วนมาจากคนละชุดข้อมูล</p>
+ <?php elseif ($view==='activity'): ?>
+  <h2>ภาพรวม</h2>
+  <table><thead><tr><th>ขั้นตอน</th><th>จำนวนครั้ง</th></tr></thead><tbody>
+   <?php foreach (['start'=>'เริ่มประเมิน','first'=>'ทำรอบแรกครบ','review_done'=>'ทบทวนแล้ว','directory'=>'เปิดค้นหาสถานบริการ'] as $key=>$label): ?>
+    <tr><th scope="row"><?= esc($label) ?></th><td><?= number_format((int)$activity['counts'][$key]) ?></td></tr>
+   <?php endforeach; ?>
+  </tbody></table>
+  <h2>จำนวนรอบที่ตอบถึงแต่ละข้อ</h2>
+  <table><thead><tr><th>ข้อ</th><th>จำนวนรอบ</th></tr></thead><tbody>
+   <?php for ($step=1;$step<=10;$step++): ?>
+    <tr><th scope="row"><?= $step ?></th><td><?= number_format((int)$activity['counts']['step_'.$step]) ?></td></tr>
+   <?php endfor; ?>
+  </tbody></table>
+  <h2>ระดับผลก่อนและหลังทบทวน</h2>
+  <table><thead><tr><th>ระดับผล</th><th>ครั้งแรก</th><th>หลังทบทวน</th></tr></thead><tbody>
+   <?php foreach (['low'=>'ต่ำ','medium'=>'ปานกลาง','high'=>'สูง','unknown'=>'ยังสรุปไม่ได้'] as $key=>$label): ?>
+    <tr><th scope="row"><?= esc($label) ?></th>
+    <?php foreach (['first','review_done'] as $round):
+        $count=(int)($activity['outcomes'][$round][$key]??0);
+        $roundTotal=array_sum($activity['outcomes'][$round]??[]);
+    ?>
+     <td><?= number_format($count) ?><?= $roundTotal?' ('.number_format(100*$count/$roundTotal,1).'%)':'' ?></td>
+    <?php endforeach; ?></tr>
+   <?php endforeach; ?>
+  </tbody></table>
+ <?php elseif ($view==='programme-report'): ?>
+  <h2>กิจกรรม 12 สัปดาห์ · รุ่นทั่วไป</h2>
+  <table><thead><tr><th>เริ่มทำแบบประเมิน</th><th>ตอบครบทั้งสองครั้ง</th><th>เฉลี่ยก่อนเรียน</th><th>เฉลี่ยหลังเรียน</th></tr></thead><tbody><tr>
+   <td><?= number_format((int)$programmeStats['started']) ?> คน</td><td><?= number_format((int)$programmeStats['paired']) ?> คน</td>
+   <td><?= $programmeStats['before_mean']===null?'—':number_format((float)$programmeStats['before_mean'],1).'%' ?></td>
+   <td><?= $programmeStats['after_mean']===null?'—':number_format((float)$programmeStats['after_mean'],1).'%' ?></td>
+  </tr></tbody></table>
+  <h2>ความคืบหน้ารายสัปดาห์</h2>
+  <table><thead><tr><th>สัปดาห์</th><th>กิจกรรม</th><th>รุ่นทั่วไป (คน)</th><th>กิจกรรมโรงเรียน (คน)</th></tr></thead><tbody>
+   <?php foreach (anemiaProgrammeWeeks() as $week=>[$title]): ?>
+    <tr><th scope="row"><?= $week ?></th><td><?= esc($title) ?></td><td><?= number_format((int)($programmeProgress[$week]??0)) ?></td><td><?= $schoolProgress===null?'—':number_format($schoolProgress[$week]??0) ?></td></tr>
+   <?php endforeach; ?>
+  </tbody></table>
+  <p class="report-note">ยอดกิจกรรมโรงเรียนนับผู้เรียนไม่ซ้ำในแต่ละสัปดาห์ ส่วนยอดรุ่นทั่วไปเป็นยอดรวมจากระบบ</p>
  <?php else:
   $total=(int)$evaluation['overall']['n'];
   $average=$total?number_format((float)$evaluation['overall']['average'],2):'—';

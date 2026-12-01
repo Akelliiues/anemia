@@ -904,7 +904,7 @@ try {
         if ($sampleMode) require_once __DIR__ . '/_private/demo-data.php';
         $evaluation = $sampleMode
             ? (anemiaDemoReport($db,$demoScope,$selectedMonth)['evaluation'][$selectedAudience] ?? anemiaSampleEvaluation([],$selectedMonth,$selectedAudience))
-            : evaluationReport($db,$identity,$region,$selectedAudience,$selectedMonth,$view === 'evaluation' && ($_GET['download'] ?? '') !== 'csv',$selectedVersion);
+            : evaluationReport($db,$identity,$region,$selectedAudience,$selectedMonth,$view === 'evaluation' && !in_array($_GET['download']??'',['csv','xlsx'],true),$selectedVersion);
     }
     if (in_array($view, ['overview','activity'], true)) {
         require_once __DIR__ . '/_private/activity.php';
@@ -926,35 +926,61 @@ try {
         $centralRelease = $releaseChecked ? anemiaReadCentralRelease($releaseSource) : null;
     }
     if ($sampleMode && isset($_GET['download'])) { http_response_code(403); exit('ปิดการดาวน์โหลดในโหมดข้อมูลจำลอง'); }
-    if ($view === 'evaluation' && ($_GET['download'] ?? '') === 'csv') {
-        header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename="anemia-satisfaction-summary.csv"');
-        $out=fopen('php://output','w');
-        fwrite($out,chr(239).chr(187).chr(191));
+    $exportFormat=$_GET['download']??'';
+    if (in_array($exportFormat,['csv','xlsx'],true) && in_array($view,['reports','evaluation','activity','programme-report'],true)) {
+        require_once __DIR__.'/_private/report-export.php';
+    }
+    if ($view === 'evaluation' && in_array($exportFormat,['csv','xlsx'],true)) {
         $scopeLabel=$identity['role']==='provincial_report'?'จังหวัดรหัส '.$identity['province_code']:($region?zoneLabel($region):'ทุกเขตและไม่ระบุจังหวัด');
         $n=(int)$evaluation['overall']['n'];
         $meta=[$selectedVersion,$scopeLabel,$evaluationMonth?:'ทุกเดือน',EVALUATION_AUDIENCES[$evaluationAudience]??'ทุกกลุ่ม'];
-        $write=static function(array $cells) use ($out,$meta): void { fputcsv($out,[...$meta,...$cells],',','"',''); };
-        fputcsv($out,['รุ่นแบบประเมิน','พื้นที่','เดือน','กลุ่มผู้ตอบ','รายการ','จำนวนผู้ตอบ','จำนวนคำตอบ','ค่าเฉลี่ยเต็ม 5','ส่วนเบี่ยงเบนมาตรฐาน','ร้อยละระดับมากขึ้นไป'],',','"','');
+        $rows=[['รุ่นแบบประเมิน','พื้นที่','เดือน','กลุ่มผู้ตอบ','รายการ','จำนวนผู้ตอบ','จำนวนคำตอบ','ค่าเฉลี่ยเต็ม 5','ส่วนเบี่ยงเบนมาตรฐาน','ร้อยละระดับมากขึ้นไป']];
+        $write=static function(array $cells) use (&$rows,$meta): void { $rows[]=[...$meta,...$cells]; };
         $write(['ความพึงพอใจรวม',$n,$n,$n?round((float)$evaluation['overall']['average'],2):'',isset($evaluation['overall']['sd'])?round((float)$evaluation['overall']['sd'],2):'',$n?round((int)$evaluation['overall']['satisfied']*100/$n,1):'']);
         foreach(EVALUATION_DOMAINS as $key=>$label){
             $data=$evaluation['domains'][$key]??null;
             $write([$label,(int)($data['respondents']??0),(int)($data['n']??0),$data?round((float)$data['average'],2):'',isset($data['sd'])?round((float)$data['sd'],2):'','']);
         }
         foreach(EVALUATION_TOPICS as $key=>$label)$write(['ข้อเสนอแนะ: '.$label,'',(int)($evaluation['topics'][$key]??0),'','','']);
-        exit;
+        anemiaReportDownload($exportFormat,'anemia-satisfaction-summary',$rows);
     }
-    if ($view === 'reports' && ($_GET['download'] ?? '') === 'csv') {
-        header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename="anemia-province-'.$reportMonth.'.csv"');
-        $out = fopen('php://output', 'w');
-        fwrite($out, chr(239).chr(187).chr(191));
-        fputcsv($out, ['เดือน','รหัสจังหวัด','จังหวัด','เขตสุขภาพ',...array_values(ANEMIA_PROVINCE_METRICS)], ',', '"', '');
+    if ($view === 'reports' && in_array($exportFormat,['csv','xlsx'],true)) {
+        $rows=[['เดือน','รหัสจังหวัด','จังหวัด','เขตสุขภาพ',...array_values(ANEMIA_PROVINCE_METRICS)]];
         foreach ($provinceReport as $row) {
-            $metrics=array_intersect_key($row,ANEMIA_PROVINCE_METRICS);
-            fputcsv($out, [$reportMonth,$row['code'],$row['name'],zoneLabel((int)$row['region']),...array_values($metrics)], ',', '"', '');
+            $rows[]=[$reportMonth,$row['code'],$row['name'],zoneLabel((int)$row['region']),
+                ...array_map(static fn($key): int=>(int)($row[$key]??0),array_keys(ANEMIA_PROVINCE_METRICS))];
         }
-        exit;
+        anemiaReportDownload($exportFormat,'anemia-province-'.$reportMonth,$rows);
+    }
+    if ($view==='activity' && in_array($exportFormat,['csv','xlsx'],true)) {
+        $area=$identity['role']==='provincial_report'?($provinces[0]['name']??'จังหวัดที่รับผิดชอบ'):($region?zoneLabel($region):'ทุกเขตและผู้ไม่ระบุจังหวัด');
+        $rows=[['เดือน','พื้นที่','แหล่งข้อมูล','หมวด','รายการ','จำนวน']];
+        $meta=[$activityMonth,$area,$sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ'];
+        foreach (['start'=>'เริ่มประเมิน','first'=>'ทำรอบแรกครบ','review_done'=>'ทบทวนแล้ว','directory'=>'เปิดค้นหาสถานบริการ'] as $key=>$label) {
+            $rows[]=[...$meta,'ภาพรวม',$label,(int)$activity['counts'][$key]];
+        }
+        for ($step=1;$step<=10;$step++) $rows[]=[...$meta,'คำถาม','ข้อ '.$step,(int)$activity['counts']['step_'.$step]];
+        foreach (['first'=>'ครั้งแรก','review_done'=>'หลังทบทวน'] as $round=>$roundLabel) {
+            foreach (['low'=>'ต่ำ','medium'=>'ปานกลาง','high'=>'สูง','unknown'=>'ยังสรุปไม่ได้'] as $level=>$label) {
+                $rows[]=[...$meta,$roundLabel,$label,(int)($activity['outcomes'][$round][$level]??0)];
+            }
+        }
+        anemiaReportDownload($exportFormat,'anemia-assessment-activity-'.$activityMonth,$rows);
+    }
+    if ($view==='programme-report' && in_array($exportFormat,['csv','xlsx'],true)) {
+        $rows=[
+            ['รุ่นทั่วไป','เริ่มทำแบบประเมิน','ตอบครบทั้งสองครั้ง','เฉลี่ยก่อนเรียน (%)','เฉลี่ยหลังเรียน (%)'],
+            ['ทุกเขต',(int)$programmeStats['started'],(int)$programmeStats['paired'],
+                $programmeStats['before_mean']===null?'':round((float)$programmeStats['before_mean'],1),
+                $programmeStats['after_mean']===null?'':round((float)$programmeStats['after_mean'],1)],
+            [],
+            ['สัปดาห์','กิจกรรม','รุ่นทั่วไป (คน)','กิจกรรมโรงเรียน (คน)','พื้นที่กิจกรรมโรงเรียน'],
+        ];
+        foreach (anemiaProgrammeWeeks() as $week=>[$title]) {
+            $rows[]=[$week,$title,(int)($programmeProgress[$week]??0),
+                $schoolProgress===null?'':(int)($schoolProgress[$week]??0),$region?zoneLabel($region):'ทุกเขต'];
+        }
+        anemiaReportDownload($exportFormat,'anemia-learning-progress',$rows);
     }
 } catch (Throwable $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
@@ -1017,6 +1043,20 @@ function workspaceThaiMonth(string $month): string
     $months = [1=>'มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
     [$year,$number] = array_map('intval',explode('-',$month));
     return $months[$number] . ' ' . ($year + 543);
+}
+
+function workspaceReportDownloadMenu(array $filters): void
+{
+    ?>
+    <details class="report-download-menu">
+     <summary class="action" aria-label="เลือกรูปแบบดาวน์โหลด"><?= workspaceIcon('download') ?> ดาวน์โหลด <span aria-hidden="true">▾</span></summary>
+     <div class="report-download-options">
+      <?php foreach (['xlsx'=>'Excel (.xlsx)','csv'=>'CSV (.csv)'] as $format=>$label): ?>
+       <a class="action" href="dashboard.php?<?= esc(http_build_query($filters+['download'=>$format])) ?>"><?= esc($label) ?></a>
+      <?php endforeach; ?>
+     </div>
+    </details>
+    <?php
 }
 
 function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLabel='เดือน'): void
@@ -1108,7 +1148,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v235">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v236">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1333,6 +1373,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    <?php workspaceMonthFilters($activityMonth,false,'เดือนที่เริ่มประเมิน'); ?>
    <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดงข้อมูล</button>
   </form>
+  <?php workspaceReportDownloadMenu(['view'=>'activity','region'=>$region,'month'=>$activityMonth,'preview'=>$sampleMode?'sample':'live']); ?>
   <a class="action primary" href="<?= esc($printReportUrl('activity')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?> พิมพ์รายงาน</a>
   </div>
   <?php
@@ -1390,7 +1431,7 @@ function workspaceInfo(string $page, ?array $release = null): void
     <?php workspaceMonthFilters($reportMonth,false); ?>
     <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดง</button>
    </form>
-   <div class="actions"><?php if (!$sampleMode): ?><a class="action" href="dashboard.php?view=reports&amp;region=<?= $region ?>&amp;month=<?= esc($reportMonth) ?>&amp;download=csv"><?= workspaceIcon('download') ?>ดาวน์โหลด CSV</a><?php endif; ?><a class="action primary" href="dashboard.php?<?= esc(http_build_query(['view'=>'reports','region'=>$region,'month'=>$reportMonth,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a></div>
+   <div class="actions"><?php if (!$sampleMode): ?><?php workspaceReportDownloadMenu(['view'=>'reports','region'=>$region,'month'=>$reportMonth]); ?><?php endif; ?><a class="action primary" href="dashboard.php?<?= esc(http_build_query(['view'=>'reports','region'=>$region,'month'=>$reportMonth,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a></div>
   </div>
   <section class="card admin-report province-performance" aria-labelledby="province-performance-title">
    <h2 id="province-performance-title">ผลคัดกรองและการส่งต่อรายจังหวัด</h2>
@@ -1420,7 +1461,8 @@ function workspaceInfo(string $page, ?array $release = null): void
   </tbody></table></div></details>
   <?php elseif ($view === 'programme-report'): ?>
   <div class="actions no-print" style="justify-content:flex-end">
-   <a class="action primary" href="<?= esc($printReportUrl('programme-report')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?> พิมพ์รายงาน</a>
+   <?php workspaceReportDownloadMenu(['view'=>'programme-report','region'=>$region]); ?>
+  <a class="action primary" href="<?= esc($printReportUrl('programme-report')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?> พิมพ์รายงาน</a>
   </div>
   <?php require __DIR__ . '/_private/school-summary-card.php'; ?>
   <section class="card admin-report">
@@ -1443,7 +1485,6 @@ function workspaceInfo(string $page, ?array $release = null): void
      $total=(int)$evaluation['overall']['n'];
      $average=$total?number_format((float)$evaluation['overall']['average'],2):'—';
      $satisfied=$total?number_format((int)$evaluation['overall']['satisfied']*100/$total,1).'%':'—';
-     $exportLink='dashboard.php?'.http_build_query(['view'=>'evaluation','region'=>$region,'audience'=>$evaluationAudience,'month'=>$evaluationMonth,'version'=>$selectedVersion,'download'=>'csv']);
   ?>
   <div class="admin-report-toolbar no-print">
   <form class="admin-filters evaluation-filters hosted-filter-row" method="get"><input type="hidden" name="view" value="evaluation">
@@ -1459,7 +1500,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   </form>
   <div class="actions">
    <a class="action" href="feedback.php"><?= workspaceIcon('ready') ?>เปิดแบบประเมิน</a>
-   <?php if (!$sampleMode): ?><a class="action primary" href="<?= esc($exportLink) ?>"><?= workspaceIcon('download') ?>ดาวน์โหลด CSV</a><?php endif; ?>
+   <?php if (!$sampleMode): ?><?php workspaceReportDownloadMenu(['view'=>'evaluation','region'=>$region,'audience'=>$evaluationAudience,'month'=>$evaluationMonth,'version'=>$selectedVersion]); ?><?php endif; ?>
    <a class="action primary" href="dashboard.php?<?= esc(http_build_query(['view'=>'evaluation','region'=>$region,'audience'=>$evaluationAudience,'month'=>$evaluationMonth,'version'=>$selectedVersion,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?> พิมพ์รายงาน</a>
   </div></div>
   <p class="notice"><?= esc($identity['role']==='provincial_report'?($provinces[0]['name']??'จังหวัดที่รับผิดชอบ'):($region?zoneLabel($region):'ทุกเขตและผู้ไม่ระบุจังหวัด')) ?> · <?= esc(EVALUATION_AUDIENCES[$evaluationAudience]??'ทุกกลุ่ม') ?> · <?= esc($evaluationMonth ? workspaceThaiMonth($evaluationMonth) : 'ทุกเดือน') ?> · <?= esc($selectedVersion) ?></p>

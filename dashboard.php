@@ -986,7 +986,7 @@ function accessFields(array $record, array $provinces): void
     <label>เขตสุขภาพ<select name="region"><option value="">ทุกเขตสุขภาพ</option>
      <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $selectedRegion === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
     </select></label>
-    <label>จังหวัดสำหรับบัญชีระดับจังหวัด<select name="province"><option value="">เลือกจังหวัด</option>
+    <label data-access-province>จังหวัดสำหรับบัญชีระดับจังหวัด<select name="province"><option value="">เลือกจังหวัด</option>
      <?php foreach ($provinces as $province): ?><option value="<?= esc($province['code']) ?>" data-region="<?= (int)$province['region'] ?>" <?= ($record['province_code'] ?? '') === $province['code'] ? 'selected' : '' ?>><?= esc($province['name']) ?></option><?php endforeach; ?>
     </select></label>
     <label class="admin-check"><input type="checkbox" name="enabled" value="1" <?= (int)($record['enabled'] ?? 1) ? 'checked' : '' ?>> เปิดให้เข้าใช้งาน</label>
@@ -1527,7 +1527,14 @@ function workspaceInfo(string $page, ?array $release = null): void
   </dialog>
   <script>
   document.querySelectorAll('.admin-access-form').forEach(form=>{
-   const {region,province}=form.elements;
+   const {role,region,province}=form.elements;
+   const updateProvinceVisibility=()=>{
+    const regional=role.value==='regional_report';
+    province.closest('[data-access-province]').hidden=regional;
+    province.disabled=regional;
+   };
+   role.addEventListener('change',updateProvinceVisibility);
+   updateProvinceVisibility();
    const filterProvinces=()=>{
     for(const option of province.options){
      const outside=Boolean(region.value&&option.dataset.region&&option.dataset.region!==region.value);
@@ -1555,6 +1562,7 @@ function workspaceInfo(string $page, ?array $release = null): void
      const fields=accessForm.elements;
      fields.username.value=username;
      fields.role.value=role;
+     fields.role.dispatchEvent(new Event('change'));
      fields.region.value=region;
      fields.province.value='';
      fields.region.dispatchEvent(new Event('change'));

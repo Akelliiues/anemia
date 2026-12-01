@@ -840,7 +840,9 @@ function renderDirectory(limit=12){
  const list=document.querySelector('#facility-list');
  const feedback=document.querySelector('#facility-feedback');
  if(!list||!feedback||!tabs)return;
- tabs.innerHTML=directoryTabs();
+ tabs.querySelectorAll('[data-directory-type]').forEach(tab=>{
+  tab.setAttribute('aria-pressed',String(Number(tab.dataset.directoryType)===directoryType));
+ });
  if(!directoryListing)return;
  if(bookingLoading&&!bookingAvailability){list.replaceChildren();feedback.textContent='กำลังโหลดหน่วยบริการ…';return;}
  const {rows,mode}=directoryListing;

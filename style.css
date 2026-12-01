@@ -3295,3 +3295,10 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 @media (max-width:600px) {
  .activity-report-toolbar > .actions {margin-inline-start:0;}
 }
+
+.public-site .facility-tabs .facility-tab[aria-pressed="true"] {
+ background:color-mix(in srgb,var(--violet) 13%,var(--soft-surface,#f4f1f9));
+ color:var(--violet);
+ border-color:color-mix(in srgb,var(--violet) 35%,var(--line));
+ box-shadow:var(--soft-inset,inset 0 2px 5px #30204830);
+}

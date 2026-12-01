@@ -16,7 +16,7 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
     <?php if ($id==='otp'): ?><?= workspaceIcon('message') ?>
     <?php elseif ($id==='line-messaging'): ?><?= workspaceIcon('bell') ?>
     <?php elseif ($id==='facebook'): ?><span class="participant-provider-mark" data-provider="facebook">f</span>
-    <?php else: ?><img src="service-brand-<?= esc($id) ?>.png" alt="">
+    <?php else: ?><span class="service-brand-sprite"></span>
     <?php endif; ?>
    </span></span>
    <span><?= esc($label) ?></span></a>

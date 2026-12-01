@@ -1623,8 +1623,8 @@ function workspaceInfo(string $page, ?array $release = null): void
    }
    const used=new Set(Array.from(document.querySelectorAll('#access-account-list [data-username]'),account=>account.dataset.username));
    const base=provincial?'anemia-p'+province.value:'anemia-zone-'+region.value.padStart(2,'0');
-   let suffix=1;
-   let candidate=provincial?base+'-01':base;
+   let suffix=0;
+   let candidate=base;
    while(used.has(candidate))candidate=base+'-'+String(++suffix).padStart(2,'0');
    username.value=candidate;
    username.focus();

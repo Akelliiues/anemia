@@ -2501,12 +2501,20 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 @media(max-width:850px) {.network-tools {grid-template-columns:minmax(0,1fr);}}
 
 .service-panel {padding:clamp(.9rem,2vw,1.4rem);}
-.service-tabs {display:flex;flex-wrap:nowrap;overflow-x:auto;gap:.3rem;padding:.3rem;border:1px solid var(--line);background:color-mix(in srgb,var(--violet) 8%,transparent);border-radius:.85rem;}
-.service-panel .service-tabs .service-tab {display:flex;flex:1 0 max-content;white-space:nowrap;align-items:center;justify-content:center;gap:.5rem;min-height:2.65rem;padding:.25rem;border-radius:.65rem;background:transparent;color:var(--ink);font-weight:700;text-decoration:none;box-shadow:none;}
+.service-tabs {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);overflow-x:auto;gap:.35rem;padding:.35rem;border:1px solid var(--line);background:color-mix(in srgb,var(--violet) 8%,transparent);border-radius:.85rem;}
+.service-panel .service-tabs .service-tab {display:flex;white-space:nowrap;align-items:center;justify-content:center;gap:.5rem;min-height:2.85rem;padding:.3rem .6rem;border-radius:.65rem;background:transparent;color:var(--ink);font-weight:700;text-decoration:none;box-shadow:none;}
 .service-panel .service-tabs .service-tab:is(:hover,:focus-visible) {background:color-mix(in srgb,var(--violet) 18%,transparent);}
 .service-panel .service-tabs .service-tab[aria-current=page] {background:#5638a7;color:#fff;}
-.service-tab-icon {display:grid;place-items:center;inline-size:1.45rem;block-size:1.45rem;border-radius:.4rem;background:color-mix(in srgb,currentColor 13%,transparent);}
-.service-tab-icon svg {width:1rem;height:1rem;}
+.service-tab-icon {position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden;flex:none;inline-size:2rem;block-size:2rem;border-radius:.45rem;background:var(--service-icon-color,#6748ac);color:#fff;}
+.service-tab-icon::before {content:"";position:absolute;inset:0;z-index:-1;background:#11142a45;clip-path:polygon(55% 22%,100% 67%,100% 100%,67% 100%,24% 55%);}
+.service-tab-mark {position:relative;display:grid;place-items:center;overflow:hidden;inline-size:1.25rem;block-size:1.25rem;}
+.service-tab-mark svg {width:1rem;height:1rem;}
+.service-tab--line {--service-icon-color:#1b785c;}
+.service-tab--line-messaging {--service-icon-color:#2e5679;}
+.service-tab--google {--service-icon-color:#a33e52;}
+.service-tab--facebook {--service-icon-color:#284979;}
+.service-tab--thaid {--service-icon-color:#634194;}
+.service-tab--google .service-tab-mark {background:#fff;border-radius:.3rem;}
 .service-heading {display:flex;align-items:center;gap:.7rem;margin-block:.85rem .3rem;}
 .service-heading h2,.service-panel p,.service-panel h3 {margin-block:.4rem;}
 .service-status {font-size:.8rem;font-weight:700;border:1px solid var(--line);border-radius:1rem;padding:.1rem .55rem;}
@@ -2519,34 +2527,11 @@ body:has(> .portal-neural-page) {isolation:isolate;}
  .service-form,.service-test-form {grid-template-columns:minmax(0,1fr);}
 }
 
-.service-tab:not(.service-tab--otp,.service-tab--line-messaging) .service-tab-icon {
- position:relative;
- overflow:hidden;
- flex:none;
- background:#fff;
-}
-.service-tab-icon img {position:absolute;max-width:none;}
-.service-tab--line .service-tab-icon {border-radius:50%;}
+.service-tab-mark img {position:absolute;max-width:none;}
 .service-tab--line img {width:462.5%;left:-48.75%;top:-45.6%;}
 .service-tab--google img {width:133%;left:-16.7%;top:-6.2%;}
-.service-tabs :is(.service-tab--google,.service-tab--facebook) .service-tab-icon {
- inline-size:1.75rem;
- block-size:1.75rem;
- border:1px solid color-mix(in srgb,var(--soft-surface) 85%,white);
- border-radius:.55rem;
- background:linear-gradient(145deg,color-mix(in srgb,var(--soft-surface) 65%,white),var(--soft-surface));
- box-shadow:2px 2px 4px #23173d25,-2px -2px 4px color-mix(in srgb,var(--soft-surface) 58%,transparent);
-}
-.service-tab--google .service-tab-icon img {transform:scale(.7);}
-.service-tab--facebook .service-tab-icon .participant-provider-mark {
- inline-size:1.12rem;
- block-size:1.12rem;
- border-radius:.32rem;
- background:linear-gradient(145deg,#3886ff,#0757d7);
- font-size:.86rem;
- line-height:1;
-}
 .service-tab--thaid img {width:281%;left:-90.4%;top:-23.5%;}
+.service-tab--facebook .service-tab-mark .participant-provider-mark {width:1.2rem;height:1.2rem;border-radius:.3rem;font-size:.9rem;}
 
 .guide-topics {display:flex;flex-wrap:wrap;gap:.5rem;padding-bottom:1rem;border-bottom:1px solid var(--line);}
 .guide-catalog .guide-topics a {

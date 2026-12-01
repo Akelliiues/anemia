@@ -1228,16 +1228,6 @@ function workspaceInfo(string $page, ?array $release = null): void
        <a href="dashboard.php?view=<?= esc($key) ?>" <?= $view === $key ? 'aria-current="page"' : '' ?> <?php if (in_array($key,['about','team'],true)): ?>data-workspace-dialog="<?= esc($key) ?>" aria-haspopup="dialog"<?php endif; ?>><?= workspaceIcon($tabIcons[$key]) ?><?= esc($tabs[$key]) ?></a>
        <?php endif; ?>
       <?php endforeach; ?>
-      <?php if ($keys[0]==='reports'): ?>
-       <details class="hosted-history-menu">
-        <summary><?= workspaceIcon('print') ?> พิมพ์รายงาน <span class="hosted-history-caret" aria-hidden="true"></span></summary>
-        <div class="hosted-history-links">
-         <?php foreach (array_intersect_key($printReports,$tabs) as $report=>$name): ?>
-          <a href="<?= esc($printReportUrl($report)) ?>" target="_blank" rel="noopener"><?= workspaceIcon('print') ?><?= esc($name) ?></a>
-         <?php endforeach; ?>
-        </div>
-       </details>
-      <?php endif; ?>
       <?php if ($keys[0]==='guide'): ?>
        <a class="staff-install-action" href="staff-install.html" data-staff-install><?= workspaceIcon('download') ?>ติดตั้ง Anemia Staff</a>
       <?php endif; ?>

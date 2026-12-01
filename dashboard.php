@@ -476,7 +476,7 @@ try {
             $_SESSION['line_notice']=$error->getMessage();
         }
         $return=$view==='services'?['view'=>'services','service'=>'line-messaging']:['view'=>'network','network_tab'=>'line'];
-        foreach (['line_region','line_province','line_district','line_search','line_status','line_page','line_hcode'] as $key) {
+        foreach (['line_region','line_province','line_district','line_search','line_status','line_page'] as $key) {
             if (is_string($_GET[$key]??null) && strlen($_GET[$key])<=120) $return[$key]=$_GET[$key];
         }
         header('Location: dashboard.php?'.http_build_query($return).'#line-hospitals',true,303);

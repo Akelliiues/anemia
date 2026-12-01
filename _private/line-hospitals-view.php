@@ -55,7 +55,6 @@ if ($hasNext) array_pop($rows);
 $context=$view==='services'?['view'=>'services','service'=>'line-messaging']:['view'=>'network','network_tab'=>'line'];
 $filters=$context+['line_region'=>$region?:'','line_province'=>$province,'line_district'=>$district,'line_search'=>$search,'line_status'=>$status];
 $url=static fn(array $extra=[]): string=>'dashboard.php?'.http_build_query($filters+$extra);
-$selected=$filter('line_hcode');
 $lineNotice=$_SESSION['line_notice']??'';
 unset($_SESSION['line_notice']);
 ?>
@@ -92,22 +91,47 @@ unset($_SESSION['line_notice']);
     <th scope="row"><?= esc($row['name']) ?><br><small><?= esc($code) ?></small></th>
     <td><?= esc($provinceNames[substr($row['district'],0,2)]??'—') ?><br><small><?= esc($districtNames[$row['district']]??$row['district']) ?></small></td>
     <td><?= $row['linked']?'ผูกกลุ่มแล้ว':'ยังไม่ผูกกลุ่ม' ?></td>
-    <td><a class="action" href="<?= esc($url(['line_page'=>$page,'line_hcode'=>$code])) ?>#line-group-form">ตั้งค่า LINE</a></td>
+    <td><button type="button" class="action" aria-haspopup="dialog" data-line-settings
+      data-code="<?= esc($code) ?>" data-name="<?= esc($row['name']) ?>" data-linked="<?= $row['linked']?'1':'0' ?>">ตั้งค่า LINE</button></td>
    </tr>
   <?php endforeach; ?></tbody>
  </table></div>
- <?php foreach ($rows as $row): if ($row['code']!==$selected) continue; ?>
-  <form id="line-group-form" class="network-form service-form" method="post" action="<?= esc($url(['line_page'=>$page,'line_hcode'=>$selected])) ?>#line-hospitals">
+ <dialog id="line-group-dialog" class="booking-settings-dialog" aria-labelledby="line-group-title" closedby="any">
+  <div class="booking-settings-heading">
+   <h3 id="line-group-title"><?= workspaceIcon('message') ?> ตั้งค่ากลุ่ม LINE</h3>
+   <form method="dialog"><button class="action" aria-label="ปิด"><?= workspaceIcon('close') ?></button></form>
+  </div>
+  <form id="line-group-form" class="network-form service-form booking-settings-form" method="post" action="<?= esc($url(['line_page'=>$page])) ?>#line-hospitals">
    <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-   <input type="hidden" name="line_hcode" value="<?= esc($selected) ?>">
-   <p><strong><?= esc($row['name']) ?></strong> · HCODE <?= esc($selected) ?></p>
-   <label>Group ID ของ LINE <input name="line_group" maxlength="33" autocomplete="off"></label>
+   <input type="hidden" name="line_hcode">
+   <p><strong data-line-hospital></strong><br><small data-line-group-status></small></p>
+   <label>Group ID ของ LINE <input name="line_group" maxlength="33" pattern="[Cc][0-9A-Fa-f]{32}" autocomplete="off" required></label>
+   <p class="notice">ระบบส่งข้อความทดสอบเข้ากลุ่มก่อนบันทึก HCODE มาจากทะเบียนโรงพยาบาลที่เลือก</p>
    <div class="network-actions">
     <button class="action primary" name="line_action" value="line-link" <?= !$configured?'disabled':'' ?>>ทดสอบและบันทึกกลุ่ม</button>
-    <?php if ($row['linked']): ?><button class="action" name="line_action" value="line-unlink">ยกเลิกการผูกกลุ่ม</button><?php endif; ?>
+    <button class="action" name="line_action" value="line-unlink" formnovalidate hidden disabled>ยกเลิกการผูกกลุ่ม</button>
    </div>
   </form>
- <?php endforeach; ?>
+ </dialog>
+ <script>
+ (() => {
+  const section=document.getElementById('line-hospitals');
+  const dialog=section.querySelector('#line-group-dialog');
+  const form=section.querySelector('#line-group-form');
+  const unlink=form.querySelector('[value="line-unlink"]');
+  section.addEventListener('click',event=>{
+   const button=event.target.closest('[data-line-settings]');
+   if(!button)return;
+   const {code,name,linked}=button.dataset;
+   form.reset();
+   form.elements.line_hcode.value=code;
+   dialog.querySelector('[data-line-hospital]').textContent=name+' · HCODE '+code;
+   dialog.querySelector('[data-line-group-status]').textContent=linked==='1'?'ผูกกลุ่มแล้ว':'ยังไม่ผูกกลุ่ม';
+   unlink.hidden=unlink.disabled=linked!=='1';
+   dialog.showModal();
+  });
+ })();
+ </script>
  <?php if ($page>1 || $hasNext): ?><nav class="actions" aria-label="หน้าโรงพยาบาล">
   <?php if ($page>1): ?><a class="action" href="<?= esc($url(['line_page'=>$page-1])) ?>#line-hospitals">ก่อนหน้า</a><?php endif; ?>
   <span>หน้า <?= $page ?></span>

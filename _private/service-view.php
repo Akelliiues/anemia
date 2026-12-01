@@ -47,6 +47,18 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
   <?php endif; ?>
   <?php if ($mode==='live' && $ready): ?><p><a href="participant-account.php?return=portal" target="_blank" rel="noopener">เปิดหน้าเข้าสู่ระบบเพื่อทดสอบ</a></p><?php endif; ?>
  <?php endif; ?>
+ <?php if ($serviceTab==='line-messaging'): ?>
+ <div class="actions"><button type="button" class="action" onclick="document.getElementById('line-service-dialog').showModal()">
+  <?= workspaceIcon('message') ?> ตั้งค่าการเชื่อมต่อ LINE
+ </button></div>
+ <dialog id="line-service-dialog" class="booking-settings-dialog" aria-labelledby="line-service-title" closedby="any">
+  <div class="booking-settings-heading">
+   <h3 id="line-service-title"><?= workspaceIcon('message') ?> ตั้งค่าการเชื่อมต่อ LINE</h3>
+   <form method="dialog"><button class="action" aria-label="ปิด"><?= workspaceIcon('close') ?></button></form>
+  </div>
+  <?php if (anemiaServiceKey()===null): ?><p class="notice">ตั้งคีย์เข้ารหัสบนโฮสต์ก่อนบันทึก</p><?php endif; ?>
+  <p class="notice">โหมดทดสอบใช้ส่งข้อความจากหน้าตั้งค่ากลุ่ม โหมดเปิดใช้จริงส่งอัตโนมัติผ่านงานเบื้องหลังบนโฮสต์</p>
+ <?php endif; ?>
  <form class="network-form service-form" method="post">
   <input type="hidden" name="csrf" value="<?= esc($token) ?>">
   <input type="hidden" name="service" value="<?= esc($serviceTab) ?>">
@@ -66,6 +78,7 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
   </label>
   <div class="network-actions"><button class="action primary" type="submit" name="service_action" value="save" <?= anemiaServiceKey()===null?'disabled':'' ?>><?= workspaceIcon('save') ?>บันทึกการตั้งค่า</button></div>
  </form>
+ <?php if ($serviceTab==='line-messaging'): ?></dialog><?php endif; ?>
  <?php if ($serviceTab==='line-messaging'):
     require_once __DIR__.'/line-messaging.php';
     require __DIR__.'/line-hospitals-view.php';

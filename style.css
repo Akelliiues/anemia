@@ -3316,3 +3316,7 @@ body:has(> .portal-neural-page) {isolation:isolate;}
  border-color:color-mix(in srgb,var(--violet) 35%,var(--line));
  box-shadow:var(--soft-inset,inset 0 2px 5px #30204830);
 }
+
+.admin-access-form label.access-enabled-switch {position:relative;display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.5rem .65rem;border:1px solid var(--line);border-radius:.75rem;cursor:pointer;}
+.access-form-actions {justify-content:space-between;align-items:center;gap:.5rem;margin-top:.45rem;}
+.access-form-actions .action {min-height:44px;}

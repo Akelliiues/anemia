@@ -1027,7 +1027,11 @@ function accessFields(array $record, array $provinces, ?int $managedRegion=null)
     <label data-access-province>จังหวัดสำหรับบัญชีระดับจังหวัด<select name="province"><option value="">เลือกจังหวัด</option>
      <?php foreach ($provinces as $province): ?><option value="<?= esc($province['code']) ?>" data-region="<?= (int)$province['region'] ?>" <?= ($record['province_code'] ?? '') === $province['code'] ? 'selected' : '' ?>><?= esc($province['name']) ?></option><?php endforeach; ?>
     </select></label>
-    <label class="admin-check"><input type="checkbox" name="enabled" value="1" <?= (int)($record['enabled'] ?? 1) ? 'checked' : '' ?>> เปิดให้เข้าใช้งาน</label>
+    <label class="sample-option-switch access-enabled-switch">
+     <strong>เปิดให้เข้าใช้งาน</strong>
+     <input type="checkbox" role="switch" name="enabled" value="1" <?= (int)($record['enabled'] ?? 1) ? 'checked' : '' ?>>
+     <span class="sample-option-track" aria-hidden="true"></span>
+    </label>
     <?php
 }
 function workspaceThaiShortDate(string $value): string
@@ -1148,7 +1152,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v245">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v246">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1543,8 +1547,10 @@ function workspaceInfo(string $page, ?array $release = null): void
     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
     <label>ชื่อผู้ใช้<input name="username" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" autocomplete="off"></label>
     <?php accessFields([], $provinces,$isAdmin?null:(int)$identity['region']); ?>
+    <div class="actions access-form-actions">
     <button class="action" type="button" id="access-username-template">เติมชื่อผู้ใช้จากพื้นที่</button>
     <button class="action primary" name="action" value="create"><?= workspaceIcon('users') ?>สร้างบัญชีและรหัสผ่าน</button>
+    </div>
    </form>
   </dialog><?php else: ?><p>บัญชีตัวอย่างสำหรับดูรูปแบบการจัดสิทธิ์</p><?php endif; ?>
   <div class="access-region-groups" id="access-account-list">
@@ -1641,8 +1647,10 @@ function workspaceInfo(string $page, ?array $release = null): void
     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
     <input type="hidden" name="username">
     <?php accessFields([], $provinces,$isAdmin?null:(int)$identity['region']); ?>
+    <div class="actions access-form-actions">
     <button class="action primary" name="action" value="update"><?= workspaceIcon('save') ?>บันทึกสิทธิ์</button>
     <button class="action" name="action" value="reset" formnovalidate onclick="return confirm('ออกรหัสชั่วคราวใหม่และยกเลิกรหัสเดิมของบัญชีนี้?')"><?= workspaceIcon('lock') ?>ออกรหัสชั่วคราวใหม่</button>
+    </div>
    </form>
    <?php endif; ?>
   </dialog>

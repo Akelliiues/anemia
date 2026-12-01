@@ -2502,8 +2502,8 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 @media(max-width:850px) {.network-tools {grid-template-columns:minmax(0,1fr);}}
 
 .service-panel {padding:clamp(.9rem,2vw,1.4rem);}
-.service-tabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.3rem;padding:.3rem;border:1px solid var(--line);background:color-mix(in srgb,var(--violet) 8%,transparent);border-radius:.85rem;}
-.service-panel .service-tabs .service-tab {display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.65rem;padding:.25rem;border-radius:.65rem;background:transparent;color:var(--ink);font-weight:700;text-decoration:none;box-shadow:none;}
+.service-tabs {display:flex;flex-wrap:nowrap;overflow-x:auto;gap:.3rem;padding:.3rem;border:1px solid var(--line);background:color-mix(in srgb,var(--violet) 8%,transparent);border-radius:.85rem;}
+.service-panel .service-tabs .service-tab {display:flex;flex:1 0 max-content;white-space:nowrap;align-items:center;justify-content:center;gap:.5rem;min-height:2.65rem;padding:.25rem;border-radius:.65rem;background:transparent;color:var(--ink);font-weight:700;text-decoration:none;box-shadow:none;}
 .service-panel .service-tabs .service-tab:is(:hover,:focus-visible) {background:color-mix(in srgb,var(--violet) 18%,transparent);}
 .service-panel .service-tabs .service-tab[aria-current=page] {background:#5638a7;color:#fff;}
 .service-tab-icon {display:grid;place-items:center;inline-size:1.45rem;block-size:1.45rem;border-radius:.4rem;background:color-mix(in srgb,currentColor 13%,transparent);}
@@ -2517,7 +2517,6 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .service-test-form {grid-template-columns:minmax(0,23rem) max-content;align-items:end;}
 .service-test-form button {min-height:2.45rem;}
 @media(max-width:550px) {
- .service-tabs {grid-template-columns:repeat(2,minmax(0,1fr));}
  .service-form,.service-test-form {grid-template-columns:minmax(0,1fr);}
 }
 

@@ -14,6 +14,28 @@ function anemiaDemoReport(PDO $db, string $scope, string $month): array
     return json_decode((string)$query->fetchColumn(),true) ?? [];
 }
 
+function anemiaDemoActivity(PDO $db,string $scope,string $period): array
+{
+    if (!str_ends_with($period,'-all')) {
+        return anemiaDemoReport($db,$scope,$period)['activity']??anemiaSampleActivity([],$period);
+    }
+    $year=substr($period,0,4);
+    $summary=anemiaSampleActivity([],$period);
+    $query=$db->prepare('SELECT report_data FROM anemia_demo_report WHERE scope_key=? AND month_key BETWEEN ? AND ?');
+    $query->execute([$scope,$year.'-01',$year.'-12']);
+    while (($json=$query->fetchColumn())!==false) {
+        $month=json_decode((string)$json,true)['activity']??[];
+        foreach ($summary['counts'] as $key=>&$count) $count+=(int)($month['counts'][$key]??0);
+        unset($count);
+        foreach ($summary['outcomes'] as $round=>&$bands) {
+            foreach ($bands as $band=>&$count) $count+=(int)($month['outcomes'][$round][$band]??0);
+            unset($count);
+        }
+        unset($bands);
+    }
+    return $summary;
+}
+
 function anemiaManageDemoData(PDO $db, string $action, string $actor): void
 {
     $db->beginTransaction();

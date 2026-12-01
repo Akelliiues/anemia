@@ -821,12 +821,7 @@ try {
     }
     if ($view==='reports') {
         require_once __DIR__.'/_private/province-report.php';
-        $reportYear=$_GET['month_year']??null;
-        $reportPeriod=array_key_exists('month_number',$_GET)
-            ?(is_string($reportYear) && ($_GET['month_number']??null)===''?$reportYear.'-all':$evaluationMonth)
-            :($_GET['month']??'');
-        $reportMonth=is_string($reportPeriod) && preg_match('/^20[0-9]{2}-(?:0[1-9]|1[0-2]|all)$/D',$reportPeriod)
-            ?$reportPeriod:date('Y').'-all';
+        $reportMonth=workspaceReportYearPeriod($_GET);
         $provinceReport=anemiaProvinceReport($db,$provinces,$reportMonth,$sampleMode);
     }
     $attentionOnly = ($_GET['attention'] ?? '') === '1';
@@ -953,10 +948,12 @@ try {
     }
     if (in_array($view, ['overview','activity'], true)) {
         require_once __DIR__ . '/_private/activity.php';
-        $activityMonth = $view === 'activity' && $evaluationMonth !== '' ? $evaluationMonth : date('Y-m');
+        $activityMonth=$view==='activity'?workspaceReportYearPeriod($_GET):date('Y-m');
+        $activityPeriodLabel=str_ends_with($activityMonth,'-all')
+            ?'ทุกเดือน ปี '.((int)substr($activityMonth,0,4)+543):workspaceThaiMonth($activityMonth);
         [$activityWhere,$activityParams] = anemiaProvinceScope($identity,$region);
         if ($sampleMode) require_once __DIR__ . '/_private/demo-data.php';
-        $activity = $sampleMode ? (anemiaDemoReport($db,$demoScope,$activityMonth)['activity'] ?? anemiaSampleActivity([],$activityMonth)) : anemiaActivitySummary($db,$activityMonth,$activityWhere,$activityParams);
+        $activity = $sampleMode ? anemiaDemoActivity($db,$demoScope,$activityMonth) : anemiaActivitySummary($db,$activityMonth,$activityWhere,$activityParams);
     }
     $accessNotice = $sampleMode ? null : ($_SESSION['access_notice'] ?? null);
     if ($view === 'access' && !$sampleMode) unset($_SESSION['access_notice']);
@@ -1000,7 +997,7 @@ try {
     if ($view==='activity' && in_array($exportFormat,['csv','xlsx'],true)) {
         $area=$identity['role']==='provincial_report'?($provinces[0]['name']??'จังหวัดที่รับผิดชอบ'):($region?zoneLabel($region):'ทุกเขตและผู้ไม่ระบุจังหวัด');
         $rows=[['เดือน','พื้นที่','แหล่งข้อมูล','หมวด','รายการ','จำนวน']];
-        $meta=[$activityMonth,$area,$sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ'];
+        $meta=[str_ends_with($activityMonth,'-all')?$activityPeriodLabel:$activityMonth,$area,$sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ'];
         foreach (['start'=>'เริ่มประเมิน','first'=>'ทำรอบแรกครบ','review_done'=>'ทบทวนแล้ว','directory'=>'เปิดค้นหาสถานบริการ'] as $key=>$label) {
             $rows[]=[...$meta,'ภาพรวม',$label,(int)$activity['counts'][$key]];
         }
@@ -1111,6 +1108,17 @@ function workspaceReportDownloadMenu(array $filters): void
     <?php
 }
 
+function workspaceReportYearPeriod(array $filters): string
+{
+    $year=$filters['month_year']??null;
+    $month=$filters['month_number']??null;
+    $period=array_key_exists('month_number',$filters)
+        ?(is_string($year) && is_string($month)?$year.'-'.($month===''?'all':$month):'')
+        :($filters['month']??'');
+    return is_string($period) && preg_match('/^20[0-9]{2}-(?:0[1-9]|1[0-2]|all)$/D',$period)
+        ?$period:date('Y').'-all';
+}
+
 function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLabel='เดือน', bool $allInYear=false): void
 {
     $currentYear=(int)date('Y');
@@ -1135,9 +1143,10 @@ function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLa
 require __DIR__ . '/_private/icons.php';
 $printReports=['reports'=>'รายงานจังหวัด','evaluation'=>'ผลประเมินโครงการ','activity'=>'สถิติการทำแบบประเมิน','programme-report'=>'ผลการเรียนรู้'];
 $selectedVersion??='';
-$printReportUrl=static function(string $report) use ($view,$region,$evaluationMonth,$evaluationAudience,$sampleMode,$selectedVersion): string {
+$activityMonth??='';
+$printReportUrl=static function(string $report) use ($view,$region,$evaluationMonth,$activityMonth,$evaluationAudience,$sampleMode,$selectedVersion): string {
     $query=['view'=>$report,'format'=>'print','region'=>$region,'preview'=>$sampleMode?'sample':'live'];
-    if ($view===$report && $report!=='programme-report') $query['month']=$evaluationMonth;
+    if ($view===$report && $report!=='programme-report') $query['month']=$report==='activity'?$activityMonth:$evaluationMonth;
     if ($view===$report && $report==='evaluation') $query+=['audience'=>$evaluationAudience,'version'=>$selectedVersion];
     return 'dashboard.php?'.http_build_query($query);
 };
@@ -1295,7 +1304,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   <form class="workspace-data-mode no-print" action="dashboard.php" method="get" aria-label="แหล่งข้อมูล">
    <input type="hidden" name="view" value="<?= esc($view) ?>">
    <input type="hidden" name="region" value="<?= $region ?>">
-   <input type="hidden" name="month" value="<?= esc($view==='reports'?$reportMonth:$evaluationMonth) ?>">
+   <input type="hidden" name="month" value="<?= esc(match ($view) {'reports'=>$reportMonth,'activity'=>$activityMonth,default=>$evaluationMonth}) ?>">
    <?php if ($showOverviewCharts): ?>
     <input type="hidden" name="overview_year">
     <input type="hidden" name="overview_month">
@@ -1364,7 +1373,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    <a class="action staff-detail-link" href="dashboard.php?view=evaluation&amp;region=<?= $region ?>"><?= workspaceIcon('report') ?>เปิดรายงานประเมินโครงการ</a>
   </section>
   <section class="card admin-report hosted-live-summary staff-detail-card">
-   <div><h2>การใช้งานแบบประเมินต้นแบบ</h2><p>จำนวนครั้งในเดือน <?= esc(workspaceThaiMonth($activityMonth)) ?></p></div>
+   <div><h2>การใช้งานแบบประเมินต้นแบบ</h2><p>จำนวนครั้งในเดือน <?= esc($activityPeriodLabel) ?></p></div>
    <dl><div><dt>เริ่มทดลอง</dt><dd><?= number_format($activity['counts']['start']) ?></dd></div>
    <div><dt>ทำรอบแรกครบ</dt><dd><?= number_format($activity['counts']['first']) ?></dd></div></dl>
    <a class="action staff-detail-link" href="dashboard.php?view=activity&amp;region=<?= $region ?>"><?= workspaceIcon('chart') ?>ดูสถิติแต่ละขั้นตอน</a>
@@ -1412,7 +1421,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    <?php if ($canChooseRegion): ?><label>เขตสุขภาพ<select name="region"><option value="0">ทุกเขต</option>
     <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $region === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
    </select></label><?php endif; ?>
-   <?php workspaceMonthFilters($activityMonth,false,'เดือนที่เริ่มประเมิน'); ?>
+   <?php workspaceMonthFilters($activityMonth,true,'เดือนที่เริ่มประเมิน',true); ?>
    <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดงข้อมูล</button>
   </form>
   <div class="actions">
@@ -1428,7 +1437,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   ?>
   <section class="knowledge-hero page-heading staff-data-hero">
    <span class="iconbox"><?= workspaceIcon('chart') ?></span>
-   <div><h2>ภาพรวมการประเมิน</h2><p><?= esc($scopeName) ?> · <?= esc(workspaceThaiMonth($activityMonth)) ?> · <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?></p></div>
+   <div><h2>ภาพรวมการประเมิน</h2><p><?= esc($scopeName) ?> · <?= esc($activityPeriodLabel) ?> · <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?></p></div>
   </section>
   <div class="public-live-metrics staff-data-metrics">
    <?php foreach (['start'=>'เริ่มประเมิน','first'=>'ทำรอบแรกครบ','review_done'=>'ทบทวนแล้ว','directory'=>'เปิดค้นหาสถานบริการ'] as $key=>$label): ?>

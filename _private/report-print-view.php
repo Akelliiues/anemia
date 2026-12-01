@@ -24,7 +24,7 @@ if (in_array($view,['evaluation','activity'],true) && !$region && $identity['rol
 <main class="report-paper">
  <header class="report-paper-header">
   <h1><?= esc($reportTitle) ?></h1>
-  <p>พื้นที่ <?= esc($reportScope) ?><?php if ($view!=='programme-report'): ?> · ช่วงเวลา <?= esc($provinceDocument?anemiaProvincePeriodLabel($period):($period?workspaceThaiMonth($period):'ทุกเดือน')) ?><?php endif; ?></p>
+  <p>พื้นที่ <?= esc($reportScope) ?><?php if ($view!=='programme-report'): ?> · ช่วงเวลา <?= esc(match ($view) {'reports'=>anemiaProvincePeriodLabel($period),'activity'=>$activityPeriodLabel,default=>$period?workspaceThaiMonth($period):'ทุกเดือน'}) ?><?php endif; ?></p>
   <?php if ($view==='evaluation'): ?><p>กลุ่มผู้ตอบ <?= esc(EVALUATION_AUDIENCES[$evaluationAudience]??'ทุกกลุ่ม') ?> · รุ่นแบบประเมิน <?= esc($selectedVersion) ?></p><?php endif; ?>
   <p>แหล่งข้อมูล <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?> · จัดทำ <?= esc(workspaceThaiShortDate(date('c')).' เวลา '.date('H:i').' น.') ?></p>
  </header>

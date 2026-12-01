@@ -14,13 +14,14 @@ const ANEMIA_ACTIVITY_LABELS = [
 
 function anemiaActivitySummary(PDO $db, string $month, string $scope = '', array $params = []): array
 {
-    $begin = new DateTimeImmutable($month . '-01', new DateTimeZone('Asia/Bangkok'));
+    $annual=str_ends_with($month,'-all');
+    $begin = new DateTimeImmutable(($annual?substr($month,0,4).'-01':$month) . '-01', new DateTimeZone('Asia/Bangkok'));
     $sql = 'SELECT e.event_name,e.outcome,COUNT(*) AS total FROM anemia_draft_activity e';
     if ($scope !== '') $sql .= ' JOIN anemia_province p ON p.code=e.province_code';
     $sql .= ' WHERE e.started_on>=? AND e.started_on<?';
     if ($scope !== '') $sql .= ' AND p.' . $scope;
     $query = $db->prepare($sql . ' GROUP BY e.event_name,e.outcome');
-    $query->execute([$begin->format('Y-m-d'),$begin->modify('+1 month')->format('Y-m-d'),...$params]);
+    $query->execute([$begin->format('Y-m-d'),$begin->modify($annual?'+1 year':'+1 month')->format('Y-m-d'),...$params]);
     $counts = array_fill_keys(array_keys(ANEMIA_ACTIVITY_LABELS),0);
     $outcomes = ['first'=>[], 'review_done'=>[]];
     foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {

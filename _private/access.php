@@ -83,6 +83,7 @@ function saveAnemiaAccess(PDO $db, string $actor, string $action, array $data): 
         $password = null;
         if (in_array($action,['create','reset'],true)) {
             $password=getenv('ANEMIA_STAFF_INITIAL_PASSWORD');
+            if ($password===false || $password==='') $password=bin2hex(random_bytes(12));
             if (!is_string($password) || strlen($password)>128 || !preg_match('/^.{8,}$/uD',$password)) {
                 throw new DomainException('กรุณาตั้ง ANEMIA_STAFF_INITIAL_PASSWORD บนโฮสต์ให้มีอย่างน้อย 8 ตัวอักษร');
             }

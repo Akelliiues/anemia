@@ -1539,9 +1539,14 @@ function workspaceInfo(string $page, ?array $release = null): void
    <dialog class="booking-settings-dialog" id="access-password-result" aria-labelledby="access-password-result-title">
     <h3 id="access-password-result-title"><?= ($accessNotice['action']??'')==='reset'?'ออกรหัสชั่วคราวแล้ว':'สร้างบัญชีแล้ว' ?></h3>
     <p>ชื่อผู้ใช้ <strong><?= esc($accessNotice['username']) ?></strong></p>
-    <p>รหัสผ่านชั่วคราว <code><?= esc($accessNotice['password']) ?></code></p>
+    <label for="access-issued-password">รหัสผ่านชั่วคราว</label>
+    <input id="access-issued-password" type="text" value="<?= esc($accessNotice['password']) ?>" readonly autocomplete="off" spellcheck="false">
+    <p id="access-password-copy-status" role="status" hidden></p>
     <p class="notice">รหัสนี้แสดงครั้งเดียว กรุณาส่งให้เจ้าของบัญชีโดยตรง</p>
-    <form method="dialog" class="actions"><button class="action primary" autofocus>เสร็จสิ้น</button></form>
+    <form method="dialog" class="actions access-form-actions">
+     <button type="button" class="action" id="access-copy-password">คัดลอกรหัสผ่าน</button>
+     <button type="submit" class="action primary">เสร็จสิ้น</button>
+    </form>
    </dialog>
   <?php elseif ($accessNotice): ?><p class="status" role="status">บันทึกสิทธิ์ของ <?= esc($accessNotice['username']) ?> แล้ว</p><?php endif; ?>
   <?php if (!$sampleMode): ?>
@@ -1672,7 +1677,24 @@ function workspaceInfo(string $page, ?array $release = null): void
   </dialog>
   <?php endif; ?>
   <script>
-  document.getElementById('access-password-result')?.showModal();
+  const passwordResult=document.getElementById('access-password-result');
+  if(passwordResult){
+   const passwordField=document.getElementById('access-issued-password');
+   const copyStatus=document.getElementById('access-password-copy-status');
+   document.getElementById('access-copy-password').addEventListener('click',async()=>{
+    try {
+     await navigator.clipboard.writeText(passwordField.value);
+     copyStatus.textContent='คัดลอกรหัสผ่านแล้ว';
+    } catch {
+     passwordField.focus();
+     passwordField.select();
+     copyStatus.textContent='เลือกรหัสไว้แล้ว ให้คัดลอกด้วยแป้นพิมพ์';
+    }
+    copyStatus.hidden=false;
+   });
+   passwordResult.addEventListener('close',()=>passwordResult.remove(),{once:true});
+   passwordResult.showModal();
+  }
   document.querySelectorAll('.admin-access-form').forEach(form=>{
    const {role,region,province}=form.elements;
    const updateProvinceVisibility=()=>{

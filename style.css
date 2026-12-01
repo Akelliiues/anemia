@@ -3318,5 +3318,11 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 }
 
 .admin-access-form label.access-enabled-switch {position:relative;display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.5rem .65rem;border:1px solid var(--line);border-radius:.75rem;cursor:pointer;}
+.access-enabled-status {margin-inline-start:auto;font-size:.85rem;color:var(--muted);}
+.access-enabled-status span:last-child,.access-enabled-switch input:checked ~ .access-enabled-status span:first-child {display:none;}
+.access-enabled-switch input:checked ~ .access-enabled-status span:last-child {display:inline;color:var(--ink);}
+.access-enabled-switch input:checked ~ .sample-option-track {background:#237555;}
+.access-enabled-switch input:checked ~ .sample-option-track::before {transform:translateX(1.15rem);}
+.access-enabled-switch input:focus-visible ~ .sample-option-track {outline:2px solid var(--violet);outline-offset:3px;}
 .access-form-actions {justify-content:space-between;align-items:center;gap:.5rem;margin-top:.45rem;}
 .access-form-actions .action {min-height:44px;}

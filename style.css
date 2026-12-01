@@ -3224,3 +3224,8 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .access-account-state.is-enabled {background:#e5f5eb;color:#176746;}
 .hosted-access-accounts .access-account-tile:hover {border-color:var(--violet);}
 #access-account-form[hidden] {display:none;}
+
+.access-region-groups {display:grid;gap:.9rem;margin-top:1rem;}
+.access-region-groups section > h2 {margin:0;font-size:1rem;}
+.access-region-groups h2 small {margin-inline-start:.4rem;color:var(--muted);font-weight:500;}
+.access-region-groups .hosted-access-accounts {grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));margin:.4rem 0 0;}

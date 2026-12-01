@@ -1088,7 +1088,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v227">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v228">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1468,9 +1468,26 @@ function workspaceInfo(string $page, ?array $release = null): void
     <button class="action primary" name="action" value="create"><?= workspaceIcon('users') ?>สร้างบัญชีและรหัสผ่าน</button>
    </form>
   </details><?php else: ?><p>บัญชีตัวอย่างสำหรับดูรูปแบบการจัดสิทธิ์</p><?php endif; ?>
-  <div class="admin-accounts hosted-access-accounts" id="access-account-list">
-  <?php $provinceByCode=array_column($provinces,null,'code'); ?>
-  <?php foreach ($accessAccounts as $account):
+  <div class="access-region-groups" id="access-account-list">
+  <?php
+  $provinceByCode=array_column($provinces,null,'code');
+  $accountGroups=[];
+  foreach ($accessAccounts as $account) {
+      $key=$account['role']==='account_admin' ? 0 : (int)($account['region']??$provinceByCode[$account['province_code']??'']['region']??14);
+      $accountGroups[$key][]=$account;
+  }
+  ksort($accountGroups,SORT_NUMERIC);
+  ?>
+  <?php foreach ($accountGroups as $key=>$group):
+    usort($group,static fn(array $a,array $b): int=>(!empty($a['province_code']) <=> !empty($b['province_code']))
+        ?: strcmp($provinceByCode[$a['province_code']??'']['name']??'',$provinceByCode[$b['province_code']??'']['name']??'')
+        ?: strcmp($a['username'],$b['username']));
+    $groupTitle=match ($key) {0=>'ผู้ดูแลระบบหลัก',14=>'บัญชีที่ไม่ได้กำหนดเขต',default=>zoneLabel($key)};
+  ?>
+  <section aria-labelledby="access-region-<?= $key ?>">
+   <h2 id="access-region-<?= $key ?>"><?= esc($groupTitle) ?> <small><?= count($group) ?> บัญชี</small></h2>
+   <div class="admin-accounts hosted-access-accounts">
+  <?php foreach ($group as $account):
     $province=$provinceByCode[$account['province_code']??'']??null;
     $accountRegion=(int)($account['region']??$province['region']??0);
     $roleLabel=ANEMIA_REPORT_ROLES[$account['role']]??'ผู้ดูแลระบบหลัก';
@@ -1487,6 +1504,9 @@ function workspaceInfo(string $page, ?array $release = null): void
     </span>
     <span class="access-account-state<?= $account['enabled']?' is-enabled':'' ?>" data-access-state><?= $account['enabled']?'เปิดใช้งาน':'ปิดใช้งาน' ?></span>
    </button>
+  <?php endforeach; ?>
+   </div>
+  </section>
   <?php endforeach; ?>
   </div>
   <dialog id="access-account-dialog" class="booking-settings-dialog" aria-labelledby="access-account-title" closedby="any">

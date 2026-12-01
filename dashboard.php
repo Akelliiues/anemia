@@ -1088,7 +1088,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v226">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v227">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1468,25 +1468,43 @@ function workspaceInfo(string $page, ?array $release = null): void
     <button class="action primary" name="action" value="create"><?= workspaceIcon('users') ?>สร้างบัญชีและรหัสผ่าน</button>
    </form>
   </details><?php else: ?><p>บัญชีตัวอย่างสำหรับดูรูปแบบการจัดสิทธิ์</p><?php endif; ?>
-  <div class="admin-accounts hosted-access-accounts">
-  <?php foreach ($accessAccounts as $account): ?>
-    <?php if ($account['role'] === 'account_admin'): ?>
-     <section class="card admin-account"><h2><?= esc($account['username']) ?></h2><p>ผู้ดูแลระบบหลัก</p></section>
-    <?php else: ?>
-     <details class="card admin-account hosted-access-item"><summary>
-       <strong><?= esc($account['username']) ?></strong>
-       <span><?= esc(ANEMIA_REPORT_ROLES[$account['role']] ?? $account['role']) ?><?= $account['region'] ? ' · ' . esc(zoneLabel((int)$account['region'])) : '' ?></span>
-       <small><?= (int)$account['enabled'] ? 'เปิดใช้งาน' : 'ปิดใช้งาน' ?></small>
-     </summary>
-     <?php if (!$sampleMode): ?><form method="post" class="admin-access-form">
-      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-      <input type="hidden" name="username" value="<?= esc($account['username']) ?>">
-      <?php accessFields($account, $provinces); ?>
-      <button class="action primary" name="action" value="update"><?= workspaceIcon('save') ?>บันทึกสิทธิ์</button>
-     </form><?php else: ?><p>สิทธิ์เข้าดูรายงานของเขตที่กำหนด</p><?php endif; ?></details>
-    <?php endif; ?>
+  <div class="admin-accounts hosted-access-accounts" id="access-account-list">
+  <?php $provinceByCode=array_column($provinces,null,'code'); ?>
+  <?php foreach ($accessAccounts as $account):
+    $province=$provinceByCode[$account['province_code']??'']??null;
+    $accountRegion=(int)($account['region']??$province['region']??0);
+    $roleLabel=ANEMIA_REPORT_ROLES[$account['role']]??'ผู้ดูแลระบบหลัก';
+    $scopeLabelText=$province['name']??($accountRegion?zoneLabel($accountRegion):'');
+    $editable=!$sampleMode && $account['role']!=='account_admin';
+  ?>
+   <button type="button" class="card admin-account access-account-tile" aria-haspopup="dialog"
+    data-username="<?= esc($account['username']) ?>" data-role="<?= esc($account['role']) ?>"
+    data-region="<?= $accountRegion?:'' ?>" data-province="<?= esc($province['code']??'') ?>"
+    data-enabled="<?= (int)$account['enabled'] ?>" data-editable="<?= $editable?'1':'0' ?>">
+    <span class="iconbox"><?= workspaceIcon($account['role']==='account_admin'?'lock':'person') ?></span>
+    <span class="access-account-copy"><strong><?= esc($account['username']) ?></strong>
+     <small data-access-description><?= esc($roleLabel) ?><?= $scopeLabelText!==''?' · '.esc($scopeLabelText):'' ?></small>
+    </span>
+    <span class="access-account-state<?= $account['enabled']?' is-enabled':'' ?>" data-access-state><?= $account['enabled']?'เปิดใช้งาน':'ปิดใช้งาน' ?></span>
+   </button>
   <?php endforeach; ?>
   </div>
+  <dialog id="access-account-dialog" class="booking-settings-dialog" aria-labelledby="access-account-title" closedby="any">
+   <div class="booking-settings-heading">
+    <h3 id="access-account-title"></h3>
+    <form method="dialog"><button class="action" aria-label="ปิด"><?= workspaceIcon('close') ?></button></form>
+   </div>
+   <p data-access-summary></p>
+   <p data-access-readonly hidden></p>
+   <?php if (!$sampleMode): ?>
+   <form method="post" class="admin-access-form" id="access-account-form" hidden>
+    <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+    <input type="hidden" name="username">
+    <?php accessFields([], $provinces); ?>
+    <button class="action primary" name="action" value="update"><?= workspaceIcon('save') ?>บันทึกสิทธิ์</button>
+   </form>
+   <?php endif; ?>
+  </dialog>
   <script>
   document.querySelectorAll('.admin-access-form').forEach(form=>{
    const {region,province}=form.elements;
@@ -1499,6 +1517,32 @@ function workspaceInfo(string $page, ?array $release = null): void
    };
    region.addEventListener('change',filterProvinces);
    filterProvinces();
+  });
+  const accessDialog=document.getElementById('access-account-dialog');
+  const accessForm=document.getElementById('access-account-form');
+  document.getElementById('access-account-list').addEventListener('click',event=>{
+   const account=event.target.closest('[data-username]');
+   if(!account)return;
+   const {username,role,region,province,enabled,editable}=account.dataset;
+   accessDialog.querySelector('#access-account-title').textContent=username;
+   accessDialog.querySelector('[data-access-summary]').textContent=account.querySelector('[data-access-description]').textContent+' · '+account.querySelector('[data-access-state]').textContent;
+   const readonly=accessDialog.querySelector('[data-access-readonly]');
+   readonly.hidden=editable==='1';
+   readonly.textContent=role==='account_admin'?'บัญชีผู้ดูแลระบบหลัก':'บัญชีตัวอย่าง';
+   if(accessForm){
+    accessForm.hidden=editable!=='1';
+    if(!accessForm.hidden){
+     const fields=accessForm.elements;
+     fields.username.value=username;
+     fields.role.value=role;
+     fields.region.value=region;
+     fields.province.value='';
+     fields.region.dispatchEvent(new Event('change'));
+     fields.province.value=province;
+     fields.enabled.checked=enabled==='1';
+    }
+   }
+   accessDialog.showModal();
   });
   </script>
   <?php elseif ($view === 'usage-audit'): ?>

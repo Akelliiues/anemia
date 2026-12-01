@@ -2102,6 +2102,7 @@ button.workspace-identity:is(:hover,:focus-visible) {background:#ffffff24;}
  }
  .staff-detail-card {position:relative;}
  .staff-detail-link::after {content:"";position:absolute;inset:0;border-radius:inherit;}
+ .staff-dashboard-page .staff-detail-card .action.staff-detail-link:is(:hover,:active) {transform:none;}
  .staff-dashboard-page .staff-kpi-link {display:flex;align-items:center;gap:.65rem;width:100%;text-align:start;text-decoration:none;color:var(--ink);}
  .staff-kpi-link > svg {flex:none;width:1rem;height:1rem;margin-inline-start:auto;color:var(--violet);}
  .staff-dashboard-page .staff-detail-card:is(:hover,:focus-within,:focus-visible) {border-color:var(--violet);}

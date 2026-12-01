@@ -1631,12 +1631,17 @@ function workspaceInfo(string $page, ?array $release = null): void
   });
   const accessDialog=document.getElementById('access-account-dialog');
   const accessForm=document.getElementById('access-account-form');
-  document.getElementById('access-account-list').addEventListener('click',event=>{
+  const accessList=document.getElementById('access-account-list');
+  const setRegionExpanded=(button,expanded)=>{
+   document.getElementById(button.getAttribute('aria-controls')).hidden=!expanded;
+   button.setAttribute('aria-expanded',String(expanded));
+  };
+  accessList.addEventListener('click',event=>{
    const toggle=event.target.closest('.access-region-toggle');
    if(toggle){
-    const branches=document.getElementById(toggle.getAttribute('aria-controls'));
-    branches.hidden=!branches.hidden;
-    toggle.setAttribute('aria-expanded',String(!branches.hidden));
+    const expanded=accessList.querySelector('.access-region-toggle[aria-expanded="true"]');
+    if(expanded)setRegionExpanded(expanded,false);
+    if(expanded!==toggle)setRegionExpanded(toggle,true);
     return;
    }
    const add=event.target.closest('[data-add-province]');

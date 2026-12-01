@@ -2521,7 +2521,7 @@ body:has(> .portal-neural-page) {isolation:isolate;}
  .service-form,.service-test-form {grid-template-columns:minmax(0,1fr);}
 }
 
-.service-tab:not(.service-tab--otp) .service-tab-icon {
+.service-tab:not(.service-tab--otp,.service-tab--line-messaging) .service-tab-icon {
  position:relative;
  overflow:hidden;
  flex:none;

@@ -14,7 +14,7 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
  <?php foreach ($services as $id=>[$label,$icon]): ?>
   <a class="service-tab service-tab--<?= esc($id) ?>" href="dashboard.php?view=services&amp;service=<?= esc($id) ?>" <?= $serviceTab===$id?'aria-current="page"':'' ?>><span class="service-tab-icon" aria-hidden="true">
     <?php if ($id==='otp'): ?><?= workspaceIcon('message') ?>
-    <?php elseif ($id==='line-messaging'): ?><img src="service-brand-line.png" alt="">
+    <?php elseif ($id==='line-messaging'): ?><?= workspaceIcon('bell') ?>
     <?php elseif ($id==='facebook'): ?><span class="participant-provider-mark" data-provider="facebook">f</span>
     <?php else: ?><img src="service-brand-<?= esc($id) ?>.png" alt="">
     <?php endif; ?>

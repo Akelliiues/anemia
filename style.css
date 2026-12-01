@@ -3237,6 +3237,8 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .access-region-toggle small {display:block;margin-inline-start:0;font-size:.75rem;}
 .access-region-toggle > svg {width:1rem;height:1rem;flex:none;color:var(--violet);}
 .access-region-toggle[aria-expanded=true] {border-color:var(--violet);}
+.access-region-tree .access-region-root > .hosted-access-accounts {margin-inline-start:.85rem;padding-inline-start:.65rem;border-inline-start:1px solid var(--line);}
+.access-province-heading > span > svg,.access-province-heading summary > svg {width:1rem;height:1rem;vertical-align:-.15em;color:var(--violet);}
 .access-province-branches[hidden] {display:none;}
 .access-province-branches {position:relative;list-style:none;padding:0 0 0 1.6rem;margin:0;}
 .access-province-branches::before {content:"";position:absolute;left:0;top:1.25rem;width:.8rem;border-top:1px solid var(--violet);}

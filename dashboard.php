@@ -37,7 +37,7 @@ function zoneLabel(int $region): string
     return $region === 13 ? 'เขตสุขภาพที่ 13 กรุงเทพมหานคร' : 'เขตสุขภาพที่ ' . $region;
 }
 $view = $_GET['view'] ?? 'overview';
-if (!in_array($view, ['overview', 'reports', 'assessment', 'access', 'evaluation', 'audit', 'usage-audit', 'sample', 'team', 'guide', 'staff-features', 'about', 'release', 'activity', 'sample-settings', 'services', 'voice-coach', 'contact-queue', 'scan-request', 'scanner-install', 'mobile', 'network', 'members', 'programme-report', 'schools'], true)) $view = 'overview';
+if (!in_array($view, ['overview', 'reports', 'assessment', 'access', 'evaluation', 'audit', 'usage-audit', 'sample', 'team', 'guide', 'staff-features', 'about', 'release', 'activity', 'sample-settings', 'services', 'voice-coach', 'regional-queue', 'contact-queue', 'scan-request', 'scanner-install', 'mobile', 'network', 'members', 'programme-report', 'schools'], true)) $view = 'overview';
 $unitScanner = $view==='scan-request' && ($_GET['app'] ?? '')==='unit';
 $scannerApp = $unitScanner || $view==='scanner-install';
 $mobileQueue = $view==='contact-queue' && ($_GET['app']??'')==='staff';
@@ -178,9 +178,10 @@ try {
     $grantQuery->execute([$staff]);
     $grant=$grantQuery->fetch(PDO::FETCH_ASSOC) ?: null;
     $canQueue=$isAdmin || ($grant['scope_kind']??'')==='facility';
+    $canRegionalQueue=$identity['role']==='regional_admin';
     $canNetwork=$isAdmin || in_array($grant['scope_kind']??'',['region','province','district','facility'],true);
     [$queueScope,$queueParams]=anemiaQueueNetworkScope($isAdmin,$grant);
-    if (($view==='services' && !$canViewServices) || ($view==='access' && !$canManageAccess) || (in_array($view,['assessment','audit','sample','release','sample-settings','voice-coach','members','programme-report'],true) && !$isAdmin) ||
+    if (($view==='regional-queue' && !$canRegionalQueue) || ($view==='services' && !$canViewServices) || ($view==='access' && !$canManageAccess) || (in_array($view,['assessment','audit','sample','release','sample-settings','voice-coach','members','programme-report'],true) && !$isAdmin) ||
         (in_array($view,['contact-queue','scan-request','scanner-install'],true) && !$canQueue) || ($view==='network' && !$canNetwork)) {
         http_response_code(403); exit('บัญชีนี้ไม่มีสิทธิ์เข้าหน้านี้');
     }
@@ -760,6 +761,18 @@ try {
         header('Location: dashboard.php?view=access', true, 303);
         exit;
     }
+    if ($view==='regional-queue') {
+        require_once __DIR__.'/_private/regional-queue.php';
+        require_once __DIR__.'/_private/service-settings.php';
+        $regionalKind=in_array($_GET['kind']??null,['appointment','callback'],true)?$_GET['kind']:'';
+        $requestedState=$_GET['status']??'';
+        $regionalState=is_string($requestedState) && isset(ANEMIA_REQUEST_STATES[$requestedState])?$requestedState:'';
+        $regionalPage=filter_input(INPUT_GET,'page',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000]])?:1;
+        $lineSettings=anemiaServiceSettings('line-messaging');
+        $regionalQueue=anemiaRegionalQueue($db,(int)$identity['region'],$regionalKind,$regionalState,$regionalPage,isset($lineSettings['updated_at']));
+        $regionalNext=count($regionalQueue)>25;
+        if ($regionalNext) array_pop($regionalQueue);
+    }
     [$where,$params] = anemiaProvinceScope($identity, in_array($view, ['reports','overview','activity','evaluation'], true) ? $region : 0);
     $filter = $where ? ' WHERE ' . $where : '';
     $query = $db->prepare('SELECT COUNT(*) AS provinces, COUNT(DISTINCT region) AS regions, COALESCE(SUM(enabled=1),0) AS province_enabled FROM anemia_province' . $filter);
@@ -1004,13 +1017,14 @@ $tabs['scanner-install'] = 'ติดตั้งแอปสแกน QR';
 if ($isAdmin) $tabs += ['assessment'=>'แบบประเมิน','access'=>'จัดการสิทธิ์','audit'=>'ประวัติสิทธิ์','release'=>'เวอร์ชันและอัปเดต','sample-settings'=>'จัดการข้อมูล','services'=>'การเชื่อมต่อบริการ','contact-queue'=>'คำขอนัดและติดต่อกลับ','scan-request'=>'สแกน QR คำขอ'];
 if ($canManageAccess) $tabs['access']='จัดการสิทธิ์';
 if ($canViewServices) $tabs['services']='การเชื่อมต่อบริการ';
+if ($canRegionalQueue) $tabs['regional-queue']='คำขอนัดและติดต่อกลับในเขต';
 if ($canQueue) $tabs += ['contact-queue'=>'คำขอนัดและติดต่อกลับ','scan-request'=>'สแกน QR คำขอ'];
 if ($isAdmin) $tabs['programme-report']='ผลการเรียนรู้';
 if ($canNetwork) $tabs['network']='เครือข่ายหน่วยบริการ';
 if ($isAdmin) $tabs['members']='สมาชิก';
 if ($isAdmin) $tabs['voice-coach']='Voice Coach';
 $showOverviewCharts = isset($overviewData);
-$tabIcons = ['overview'=>'chart','reports'=>'map','evaluation'=>'ready','activity'=>'chart','assessment'=>'ready','access'=>'users','audit'=>'history','team'=>'users','guide'=>'book','staff-features'=>'spark','about'=>'info','release'=>'history','sample-settings'=>'chart','services'=>'spark','contact-queue'=>'phone','scan-request'=>'scan'];
+$tabIcons = ['overview'=>'chart','reports'=>'map','evaluation'=>'ready','activity'=>'chart','assessment'=>'ready','access'=>'users','audit'=>'history','team'=>'users','guide'=>'book','staff-features'=>'spark','about'=>'info','release'=>'history','sample-settings'=>'chart','services'=>'spark','contact-queue'=>'phone','regional-queue'=>'phone','scan-request'=>'scan'];
 $tabIcons['network']='hospital';
 $tabIcons['members']='users';
 $tabIcons['programme-report']='book';
@@ -1205,7 +1219,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    <?php
     $groups = [
         ['ภาพรวม','chart',['overview']],
-        ['นัดหมาย','calendar',['contact-queue','scan-request']],
+        ['นัดหมาย','calendar',['regional-queue','contact-queue','scan-request']],
         ['รายงาน','map',['reports','schools','programme-report','activity','evaluation']],
         ['ระบบ','users',['members','access','voice-coach','network','sample-settings','services','audit','usage-audit']],
         ['แบบประเมิน','ready',['assessment']],
@@ -1915,6 +1929,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    </section>
    <?php endif; ?>
   </div>
+  <?php elseif ($view === 'regional-queue'): require __DIR__.'/_private/regional-queue-view.php'; ?>
   <?php elseif ($view === 'contact-queue'): ?>
   <p id="queue-navigation-status" role="status" hidden></p>
   <section class="card admin-report" id="queue-content">

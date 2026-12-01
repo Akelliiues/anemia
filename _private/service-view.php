@@ -85,6 +85,9 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
  <?php if ($serviceTab==='line-messaging'):
     require_once __DIR__.'/line-messaging.php';
     $lineGrant=$serviceLineGrant;
+    if (!$isAdmin && $canRegionalQueue): ?>
+     <div class="actions"><a class="action" href="dashboard.php?view=regional-queue"><?= workspaceIcon('phone') ?> ดูคำขอในเขต</a></div>
+    <?php endif;
     require __DIR__.'/line-hospitals-view.php';
     $delivery=[];
     if (isset($settings['updated_at'])) {

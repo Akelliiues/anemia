@@ -474,7 +474,7 @@ const teamInvite=new URLSearchParams(location.search).get('invite')??'';
 function teamAccountLink(connected){
  const url=new URL('participant-account.php',location.href);
  if(/^[a-f0-9]{32}$/.test(teamInvite))url.searchParams.set('invite',teamInvite);
- return `<a class="action team-account-action ${connected?'':'primary'}" href="${escapeDirectoryText(url.href)}">${icon('person')}${connected?'บัญชีของฉัน':'เข้าสู่ระบบหรือสมัครบัญชี'}</a>`;
+ return `<a class="action account-entry-action ${connected?'':'primary'}" href="${escapeDirectoryText(url.href)}">${icon('person')}${connected?'บัญชีของฉัน':'เข้าสู่ระบบหรือสมัครบัญชี'}</a>`;
 }
 async function teamChallengeApi(input){
  const response=await fetch('team-challenge.php',input?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),cache:'no-store'}:{cache:'no-store'});

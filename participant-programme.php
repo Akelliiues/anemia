@@ -149,7 +149,7 @@ if ($voiceWeek!==null && ($ready || $account===null)) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>กิจกรรม 12 สัปดาห์ · Anemia Portal</title>
 <script src="theme.js?v=5"></script>
-<link rel="stylesheet" href="style.css?v=portal-ui-v136">
+<link rel="stylesheet" href="style.css?v=portal-ui-v210">
 <script defer src="installed-update.js"></script><script defer src="public-navigation.js?v=3"></script>
 <link rel="stylesheet" href="participant-programme.css?v=14">
 <script defer src="participant-programme.js?v=4"></script>
@@ -198,7 +198,7 @@ if ($voiceWeek!==null && ($ready || $account===null)) {
     <section class="programme-card" aria-labelledby="programme-sign-in">
       <h2 id="programme-sign-in">เริ่มกิจกรรม</h2>
       <p>เข้าสู่ระบบเพื่อบันทึกความคืบหน้าไว้ในบัญชีของคุณ</p>
-      <a class="action primary" href="participant-account.php?return=programme">เข้าสู่ระบบหรือสมัครบัญชี</a>
+      <a class="action primary account-entry-action" href="participant-account.php?return=programme"><?= workspaceIcon('person') ?> เข้าสู่ระบบหรือสมัครบัญชี</a>
     </section>
   <?php endif; ?>
   <?php if ($ready || $account===null): ?>

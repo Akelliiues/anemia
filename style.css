@@ -75,9 +75,9 @@
 .result-summary p { margin:0; }
 .result-links { display:flex; flex-wrap:wrap; gap:9px; margin-top:14px; }
 .result-links a.action {border:1px solid var(--soft-edge,var(--line));border-radius:12px;padding:9px 13px;color:var(--ink);text-decoration:none;}
-.team-account-action {min-height:44px;padding:9px 13px;border:1px solid var(--soft-edge,var(--line));border-radius:12px;text-decoration:none;line-height:inherit;}
-.team-account-action.primary {border-color:transparent;color:#fff;}
-.team-account-action:focus-visible {outline:3px solid #8670e0;outline-offset:3px;}
+.account-entry-action {min-height:44px;padding:9px 13px;border:1px solid var(--soft-edge,var(--line));border-radius:12px;text-decoration:none;line-height:inherit;}
+.account-entry-action.primary {border-color:transparent;color:#fff;}
+.account-entry-action:focus-visible {outline:3px solid #8670e0;outline-offset:3px;}
 .result-links a.action:focus-visible {outline:3px solid #8670e0;outline-offset:3px;}
 .action:disabled { opacity:.55; cursor:default; }
 .question-scene { display:grid; grid-template-columns:minmax(0,1fr) clamp(70px,15vw,118px); align-items:center; gap:10px; }

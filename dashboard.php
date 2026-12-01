@@ -1333,7 +1333,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    <?php workspaceMonthFilters($activityMonth,false,'เดือนที่เริ่มประเมิน'); ?>
    <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดงข้อมูล</button>
   </form>
-  <a class="action" href="<?= esc($printReportUrl('activity')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a>
+  <a class="action primary" href="<?= esc($printReportUrl('activity')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?> พิมพ์รายงาน</a>
   </div>
   <?php
    $activityCounts = $activity['counts'];
@@ -1420,7 +1420,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   </tbody></table></div></details>
   <?php elseif ($view === 'programme-report'): ?>
   <div class="actions no-print" style="justify-content:flex-end">
-   <a class="action" href="<?= esc($printReportUrl('programme-report')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a>
+   <a class="action primary" href="<?= esc($printReportUrl('programme-report')) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?> พิมพ์รายงาน</a>
   </div>
   <?php require __DIR__ . '/_private/school-summary-card.php'; ?>
   <section class="card admin-report">

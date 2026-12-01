@@ -3189,3 +3189,17 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .network-hub-table :is(th,td) {padding:.42rem .5rem;font-size:.92rem;line-height:1.45;vertical-align:middle;}
 .network-hub-table .contact-queue-state {gap:.4rem;}
 .network-hub-table .contact-queue-state :is(select,.action) {min-height:38px;margin:0;padding:.34rem .55rem;}
+
+
+.line-hospital-filters {grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:.55rem .75rem;margin:.65rem 0;}
+.line-hospital-filters .network-actions {justify-self:end;}
+.line-hospital-filters .action {min-height:2.45rem;white-space:nowrap;}
+@media (min-width:1200px) {
+ .line-hospital-filters {grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.35fr) minmax(0,1.05fr) auto;}
+}
+@media (max-width:650px) {
+ .line-hospital-filters {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:390px) {
+ .line-hospital-filters {grid-template-columns:minmax(0,1fr);}
+}

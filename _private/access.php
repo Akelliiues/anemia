@@ -34,9 +34,10 @@ function anemiaProvinceScope(array $account, int $region): array
     return $region ? ['region=?', [$region]] : ['', []];
 }
 
-function anemiaAccessInput(array $input): ?array
+function anemiaAccessInput(array $input, bool $reset=false): ?array
 {
     $username = is_string($input['username'] ?? null) ? strtolower(trim($input['username'])) : '';
+    if ($reset) return preg_match('/^[a-z0-9][a-z0-9._-]{2,39}$/D',$username)?['username'=>$username]:null;
     $role = $input['role'] ?? null;
     if (!preg_match('/^[a-z0-9][a-z0-9._-]{2,39}$/D', $username) ||
         !is_string($role) || !isset(ANEMIA_REPORT_ROLES[$role])) return null;
@@ -48,6 +49,7 @@ function anemiaAccessInput(array $input): ?array
 
 function saveAnemiaAccess(PDO $db, string $actor, string $action, array $data): array
 {
+    if ($data['username']==='admin') throw new DomainException('บัญชี admin จัดการรหัสผ่านจากเมนูบัญชีของตนเอง');
     $db->beginTransaction();
     try {
         $query = $db->prepare('SELECT s.role,s.enabled,s.must_change_password,a.region,a.province_code,p.region AS province_region
@@ -59,7 +61,10 @@ function saveAnemiaAccess(PDO $db, string $actor, string $action, array $data): 
             (int)$owner['enabled']!==1 || (int)$owner['must_change_password']!==0) throw new DomainException('ผู้ใช้ไม่มีสิทธิ์จัดการบัญชี');
         $query->execute([$data['username']]);
         $existing = $query->fetch(PDO::FETCH_ASSOC);
-        if ($existing && $existing['role'] === 'account_admin') throw new DomainException('บัญชีผู้ดูแลหลักแก้ไขจากหน้านี้ไม่ได้');
+        $teamReset=$action==='reset' && $actor==='admin' && $owner['role']==='account_admin' && $data['username']==='anemia-admin';
+        if ($existing && $existing['role']==='account_admin' && !$teamReset) {
+            throw new DomainException('บัญชีผู้ดูแลระบบแก้ไขจากหน้านี้ไม่ได้');
+        }
         if ($action === 'create' && $existing) throw new DomainException('ชื่อบัญชีนี้มีอยู่แล้ว');
         if ($action !== 'create' && !$existing) throw new DomainException('ไม่พบบัญชีที่จะแก้ไข');
         if ($action==='reset') {
@@ -82,7 +87,7 @@ function saveAnemiaAccess(PDO $db, string $actor, string $action, array $data): 
         }
         $password = null;
         if (in_array($action,['create','reset'],true)) {
-            $password=getenv('ANEMIA_STAFF_INITIAL_PASSWORD');
+            $password=$teamReset?bin2hex(random_bytes(16)):getenv('ANEMIA_STAFF_INITIAL_PASSWORD');
             if ($password===false || $password==='') $password=bin2hex(random_bytes(12));
             if (!is_string($password) || strlen($password)>128 || !preg_match('/^.{8,}$/uD',$password)) {
                 throw new DomainException('กรุณาตั้ง ANEMIA_STAFF_INITIAL_PASSWORD บนโฮสต์ให้มีอย่างน้อย 8 ตัวอักษร');

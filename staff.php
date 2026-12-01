@@ -82,9 +82,12 @@ if (!$secure && PHP_SAPI !== 'cli-server') {
                 $message = 'คำขอหมดอายุ กรุณาเปิดหน้าใหม่แล้วลองอีกครั้ง';
             } elseif (($_POST['action']??'')==='first-password' && isset($_SESSION['first_password'])) {
                 $setup=$_SESSION['first_password'];
+                $minimum=$setup['username']==='admin'?12:8;
                 $new=$_POST['new_password']??null;
-                if (!is_string($new) || strlen($new)>128 || !preg_match('/^.{8,}$/usD',$new) || $new!==($_POST['confirm_password']??null)) {
-                    $message='ใช้รหัสผ่านอย่างน้อย 8 ตัวอักษร และกรอกให้ตรงกันทั้งสองช่อง';
+                if (!is_string($new) || strlen($new)>128 || !preg_match('/^.{'.$minimum.',}$/usD',$new) || $new!==($_POST['confirm_password']??null)) {
+                    $message='ใช้รหัสผ่านอย่างน้อย '.$minimum.' ตัวอักษร และกรอกให้ตรงกันทั้งสองช่อง';
+                } elseif ($setup['username']==='admin' && $new===getenv('ANEMIA_STAFF_INITIAL_PASSWORD')) {
+                    $message='รหัสผู้ดูแลหลักต้องต่างจากรหัสชั่วคราวกลาง';
                 } elseif (hash_equals($setup['hash'],hash_pbkdf2('sha256',$new,$setup['salt'],600000,64))) {
                     $message='กรุณาตั้งรหัสผ่านใหม่ที่ต่างจากรหัสชั่วคราว';
                 } else {
@@ -113,6 +116,21 @@ if (!$secure && PHP_SAPI !== 'cli-server') {
                     $lookup = $db->prepare('SELECT username,salt,password_hash,enabled,role,must_change_password,credential_epoch FROM anemia_staff WHERE username=?');
                     $lookup->execute([$user]);
                     $account = $lookup->fetch(PDO::FETCH_ASSOC);
+                    if (!$account && $user==='admin') {
+                        $initial=getenv('ANEMIA_OWNER_INITIAL_PASSWORD');
+                        $shared=getenv('ANEMIA_STAFF_INITIAL_PASSWORD');
+                        if (is_string($initial) && strlen($initial)<=128 && preg_match('/^.{12,}$/uD',$initial) &&
+                            $initial!==$shared && hash_equals($initial,$pass)) {
+                            $salt=bin2hex(random_bytes(24));
+                            $hash=hash_pbkdf2('sha256',$initial,$salt,600000,64);
+                            $create=$db->prepare("INSERT IGNORE INTO anemia_staff
+                                (username,salt,password_hash,role,enabled,must_change_password)
+                                VALUES ('admin',?,?,'account_admin',1,1)");
+                            $create->execute([$salt,$hash]);
+                            $lookup->execute([$user]);
+                            $account=$lookup->fetch(PDO::FETCH_ASSOC);
+                        }
+                    }
                     $hash = hash_pbkdf2('sha256', $pass, $account['salt'] ?? str_repeat('0', 48), 600000, 64);
                     if (hash_equals($account['password_hash'] ?? str_repeat('0', 64), $hash) && $account && (int)$account['enabled'] === 1) {
                         $destination=$account['role']==='school_teacher'?'school-workspace.php':$afterLogin;
@@ -190,13 +208,13 @@ function esc(string $value): string { return htmlspecialchars($value, ENT_QUOTES
           <p class="staff-access-alert" role="status"><?= esc($fault) ?></p>
         <?php else: ?>
           <?php if ($message !== ''): ?><p class="staff-access-alert" role="alert"><?= esc($message) ?></p><?php endif; ?>
-          <?php if (isset($_SESSION['first_password'])): ?>
+          <?php if (isset($_SESSION['first_password'])): $minimum=$_SESSION['first_password']['username']==='admin'?12:8; ?>
           <form method="post" class="staff-access-form">
            <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-           <label for="first-password">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label>
-           <div class="staff-access-field"><input id="first-password" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
+           <label for="first-password">รหัสผ่านใหม่ (อย่างน้อย <?= $minimum ?> ตัวอักษร)</label>
+           <div class="staff-access-field"><input id="first-password" name="new_password" type="password" autocomplete="new-password" minlength="<?= $minimum ?>" maxlength="128" required></div>
            <label for="confirm-first-password">ยืนยันรหัสผ่านใหม่</label>
-           <div class="staff-access-field"><input id="confirm-first-password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
+           <div class="staff-access-field"><input id="confirm-first-password" name="confirm_password" type="password" autocomplete="new-password" minlength="<?= $minimum ?>" maxlength="128" required></div>
            <button class="staff-access-submit" name="action" value="first-password">บันทึกรหัสผ่านและเข้าใช้งาน</button>
           </form>
           <?php else: ?>

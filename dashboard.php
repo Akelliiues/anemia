@@ -126,7 +126,7 @@ try {
     $isAdmin = $identity['role'] === 'account_admin';
     $canManageAccess=$isAdmin || $identity['role']==='regional_admin';
     $canChooseRegion = $isAdmin || $identity['role'] === 'central_report';
-    $roleLabel = $isAdmin ? 'ผู้ดูแลระบบ' : ANEMIA_REPORT_ROLES[$identity['role']];
+    $roleLabel = $isAdmin ? ($staff==='admin'?'ผู้ดูแลระบบหลัก':'ผู้ดูแลระบบ · ทีมพัฒนา') : ANEMIA_REPORT_ROLES[$identity['role']];
     $schoolSummaryRequest=$view==='overview' && $_SERVER['REQUEST_METHOD']==='GET' && ($_GET['school_summary']??'')==='1';
     $canUsageAudit=usageCanPreviewTeacher($identity);
     if ($view==='usage-audit' && !$canUsageAudit) {
@@ -501,6 +501,7 @@ try {
         }
         if ($new !== $confirm) $reply(422,'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน');
         if ($new === $current) $reply(422,'กรุณาตั้งรหัสผ่านใหม่ที่ต่างจากรหัสปัจจุบัน');
+        if ($staff==='admin' && $new===getenv('ANEMIA_STAFF_INITIAL_PASSWORD')) $reply(422,'รหัสผู้ดูแลหลักต้องต่างจากรหัสชั่วคราวกลาง');
         if (!consumeAnemiaAttempt($db,'change-password:'.$staff)) $reply(429,'ลองหลายครั้งเกินไป กรุณารอสักครู่');
         $lookup = $db->prepare('SELECT salt,password_hash FROM anemia_staff WHERE username=? AND enabled=1');
         $lookup->execute([$staff]);
@@ -743,7 +744,7 @@ try {
         if ($view !== 'access' || !$canManageAccess) { http_response_code(403); exit('บัญชีนี้ไม่มีสิทธิ์แก้ข้อมูล'); }
         if (!is_string($_POST['csrf'] ?? null) || !hash_equals($token, $_POST['csrf'])) { http_response_code(403); exit('คำขอหมดอายุ กรุณาเปิดหน้าใหม่'); }
         $action = $_POST['action'] ?? '';
-        $data = anemiaAccessInput($_POST);
+        $data = anemiaAccessInput($_POST,$action==='reset');
         try {
             if (!$data || !in_array($action, ['create','update','reset'], true)) throw new DomainException('ตรวจชื่อผู้ใช้ บทบาท และพื้นที่อีกครั้ง');
             usageAuditEnsure($db);
@@ -1587,7 +1588,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   $renderAccount=static function(array $account) use ($provinceByCode,$sampleMode): void {
     $province=$provinceByCode[$account['province_code']??'']??null;
     $accountRegion=(int)($account['region']??$province['region']??0);
-    $roleLabel=ANEMIA_REPORT_ROLES[$account['role']]??'ผู้ดูแลระบบหลัก';
+    $roleLabel=ANEMIA_REPORT_ROLES[$account['role']]??($account['username']==='anemia-admin'?'ผู้ดูแลระบบ · ทีมพัฒนา':'ผู้ดูแลระบบหลัก');
     $scopeLabelText=$province['name']??($accountRegion?zoneLabel($accountRegion):'');
     $editable=!$sampleMode && $account['role']!=='account_admin';
   ?>
@@ -1605,7 +1606,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   <?php foreach ($keys as $key):
     $group=$accountGroups[$key]??[];
     $regionProvinces=$provincesByRegion[$key]??[];
-    $groupTitle=match ($key) {0=>'ผู้ดูแลระบบหลัก',14=>'บัญชีที่ไม่ได้กำหนดเขต',default=>zoneLabel($key)};
+    $groupTitle=match ($key) {0=>'ผู้ดูแลระบบ',14=>'บัญชีที่ไม่ได้กำหนดเขต',default=>zoneLabel($key)};
     $accountCount=array_sum(array_map('count',$group));
     $regionalAccounts=$regionProvinces?($group['']??[]):array_merge([], ...array_values($group));
   ?>
@@ -1659,6 +1660,9 @@ function workspaceInfo(string $page, ?array $release = null): void
    </div>
    <p data-access-summary></p>
    <p data-access-readonly hidden></p>
+   <?php if (!$sampleMode && $isAdmin && $staff==='admin'): ?>
+    <button type="button" class="action" id="access-team-reset-trigger" aria-haspopup="dialog" hidden><?= workspaceIcon('lock') ?>ออกรหัสชั่วคราวให้ทีมพัฒนา</button>
+   <?php endif; ?>
    <?php if (!$sampleMode): ?>
    <form method="post" class="admin-access-form" id="access-account-form" hidden>
     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
@@ -1741,11 +1745,14 @@ function workspaceInfo(string $page, ?array $release = null): void
   });
   const accessDialog=document.getElementById('access-account-dialog');
   const accessForm=document.getElementById('access-account-form');
-  document.getElementById('access-reset-trigger')?.addEventListener('click',()=>{
+  const openAccessReset=()=>{
    const resetDialog=document.getElementById('access-reset-dialog');
    resetDialog.querySelector('[data-reset-username]').textContent=accessForm.elements.username.value;
    resetDialog.showModal();
-  });
+  };
+  document.getElementById('access-reset-trigger')?.addEventListener('click',openAccessReset);
+  const teamResetTrigger=document.getElementById('access-team-reset-trigger');
+  teamResetTrigger?.addEventListener('click',openAccessReset);
   const accessList=document.getElementById('access-account-list');
   const setRegionExpanded=(button,expanded)=>{
    document.getElementById(button.getAttribute('aria-controls')).hidden=!expanded;
@@ -1779,12 +1786,16 @@ function workspaceInfo(string $page, ?array $release = null): void
    accessDialog.querySelector('[data-access-summary]').textContent=account.querySelector('[data-access-description]').textContent+' · '+account.querySelector('[data-access-state]').textContent;
    const readonly=accessDialog.querySelector('[data-access-readonly]');
    readonly.hidden=editable==='1';
-   readonly.textContent=role==='account_admin'?'บัญชีผู้ดูแลระบบหลัก':'บัญชีตัวอย่าง';
+   readonly.textContent=role==='account_admin'?'บัญชีผู้ดูแลระบบ':'บัญชีตัวอย่าง';
+   if(teamResetTrigger){
+    teamResetTrigger.hidden=username!=='anemia-admin';
+    teamResetTrigger.style.display=teamResetTrigger.hidden?'none':'';
+   }
    if(accessForm){
+    accessForm.elements.username.value=username;
     accessForm.hidden=editable!=='1';
     if(!accessForm.hidden){
      const fields=accessForm.elements;
-     fields.username.value=username;
      fields.role.value=role;
      fields.role.dispatchEvent(new Event('change'));
      if(region)fields.region.value=region;

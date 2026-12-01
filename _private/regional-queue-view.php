@@ -2,7 +2,7 @@
 <section class="card admin-report">
  <h2><?= esc($regionalProvince!==''?'คำขอจังหวัด'.$regionalProvinces[$regionalProvince]:'ภาพรวมคำขอ · '.zoneLabel($regionalRegion)) ?></h2>
  <?php if ($regionalProvince===''): ?>
- <div class="tablewrap"><table class="admin-table">
+ <div class="tablewrap"><table class="admin-table regional-queue-summary">
   <thead><tr><th>จังหวัด</th><th>รอรับเรื่อง</th><th>เข้ารับบริการแล้ว</th><th>รอรับเรื่องที่ส่ง LINE ไม่สำเร็จ</th><th>รายการ</th></tr></thead>
   <tbody><?php foreach ($regionalProvinces as $code=>$name):
    $url='dashboard.php?'.http_build_query(['view'=>'regional-queue','province'=>$code]);

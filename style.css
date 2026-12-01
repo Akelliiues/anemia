@@ -3336,3 +3336,5 @@ body:has(> .portal-neural-page) {isolation:isolate;}
  background:color-mix(in srgb,var(--violet) 8%,var(--soft-surface));color:var(--ink);
  font:700 clamp(.95rem,3.7vw,1.15rem)/1.35 ui-monospace,Consolas,monospace;
 }
+
+.admin-table.regional-queue-summary :is(th,td) {text-align:center;vertical-align:middle;}

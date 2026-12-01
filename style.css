@@ -3326,3 +3326,12 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .access-enabled-switch input:focus-visible ~ .sample-option-track {outline:2px solid var(--violet);outline-offset:3px;}
 .access-form-actions {justify-content:space-between;align-items:center;gap:.5rem;margin-top:.45rem;}
 .access-form-actions .action {min-height:44px;}
+
+.access-issued-credentials {display:grid;gap:.75rem;margin-block:.8rem;}
+.access-issued-credentials label {display:grid;gap:.25rem;font-size:.9rem;font-weight:650;}
+.access-issued-credentials input {
+ inline-size:100%;min-width:0;min-height:2.95rem;padding:.55rem .7rem;
+ border:1px solid var(--line);border-radius:.65rem;
+ background:color-mix(in srgb,var(--violet) 8%,var(--soft-surface));color:var(--ink);
+ font:700 clamp(.95rem,3.7vw,1.15rem)/1.35 ui-monospace,Consolas,monospace;
+}

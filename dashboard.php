@@ -1153,7 +1153,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v247">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v248">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1538,9 +1538,14 @@ function workspaceInfo(string $page, ?array $release = null): void
   <?php elseif (!empty($accessNotice['password'])): ?>
    <dialog class="booking-settings-dialog" id="access-password-result" aria-labelledby="access-password-result-title">
     <h3 id="access-password-result-title"><?= ($accessNotice['action']??'')==='reset'?'ออกรหัสชั่วคราวแล้ว':'สร้างบัญชีแล้ว' ?></h3>
-    <p>ชื่อผู้ใช้ <strong><?= esc($accessNotice['username']) ?></strong></p>
-    <label for="access-issued-password">รหัสผ่านชั่วคราว</label>
-    <input id="access-issued-password" type="text" value="<?= esc($accessNotice['password']) ?>" readonly autocomplete="off" spellcheck="false">
+    <div class="access-issued-credentials">
+     <label for="access-issued-username">ชื่อผู้ใช้
+      <input id="access-issued-username" type="text" value="<?= esc($accessNotice['username']) ?>" readonly autocomplete="off" spellcheck="false">
+     </label>
+     <label for="access-issued-password">รหัสผ่านชั่วคราว
+      <input id="access-issued-password" type="text" value="<?= esc($accessNotice['password']) ?>" readonly autocomplete="off" spellcheck="false">
+     </label>
+    </div>
     <p id="access-password-copy-status" role="status" hidden></p>
     <p class="notice">รหัสนี้แสดงครั้งเดียว กรุณาส่งให้เจ้าของบัญชีโดยตรง</p>
     <form method="dialog" class="actions access-form-actions">

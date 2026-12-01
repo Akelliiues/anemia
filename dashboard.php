@@ -2504,4 +2504,17 @@ document.querySelectorAll('[data-workspace-dialog]').forEach(link => {
 })();
 </script>
 <?php endif; ?>
+<?php if (isset($printReports[$view])): ?>
+<script>
+document.querySelectorAll('.report-download-menu').forEach(menu=>{
+ let dismissTimer;
+ menu.addEventListener('pointerleave',event=>{
+  if(event.pointerType!=='mouse'||!menu.open)return;
+  dismissTimer=setTimeout(()=>{menu.open=false;},600);
+ });
+ menu.addEventListener('pointerenter',()=>clearTimeout(dismissTimer));
+ menu.addEventListener('toggle',()=>{if(!menu.open)clearTimeout(dismissTimer);});
+});
+</script>
+<?php endif; ?>
 </body></html>

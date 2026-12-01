@@ -1466,13 +1466,22 @@ function workspaceInfo(string $page, ?array $release = null): void
    </ul><?php else: ?><p>ยังไม่มีข้อเสนอแนะเพิ่มเติมในตัวกรองนี้</p><?php endif; ?>
   </section>
   <?php elseif ($view === 'access'): ?>
-  <p>ผู้ดูแลหลักจัดการบัญชีทุกพื้นที่ ผู้ดูแลเขตจัดการบัญชีจังหวัดในเขตของตน</p>
+  <div class="booking-settings-heading">
+   <p>ผู้ดูแลหลักจัดการบัญชีทุกพื้นที่ ผู้ดูแลเขตจัดการบัญชีจังหวัดในเขตของตน</p>
+   <?php if (!$sampleMode): ?>
+   <button type="button" class="action primary" id="access-create-trigger" aria-haspopup="dialog" aria-label="สร้างบัญชีเจ้าหน้าที่" title="สร้างบัญชีเจ้าหน้าที่"><?= workspaceIcon('plus') ?></button>
+   <?php endif; ?>
+  </div>
   <?php if (isset($accessNotice['error'])): ?><p class="status high" role="alert"><?= esc($accessNotice['error']) ?></p>
   <?php elseif (!empty($accessNotice['password'])): ?>
    <div class="status" role="status"><div><strong><?= ($accessNotice['action']??'')==='reset'?'ออกรหัสชั่วคราวใหม่ให้':'สร้างบัญชี' ?> <?= esc($accessNotice['username']) ?> แล้ว</strong><p>รหัสผ่านครั้งแรก <code><?= esc($accessNotice['password']) ?></code></p><p>รหัสนี้แสดงครั้งเดียว ให้มอบแก่เจ้าของบัญชีผ่านช่องทางที่เหมาะสม</p></div></div>
   <?php elseif ($accessNotice): ?><p class="status" role="status">บันทึกสิทธิ์ของ <?= esc($accessNotice['username']) ?> แล้ว</p><?php endif; ?>
-  <?php if (!$sampleMode): ?><details class="card admin-report">
-   <summary>สร้างบัญชีเจ้าหน้าที่</summary>
+  <?php if (!$sampleMode): ?>
+  <dialog id="access-create-dialog" class="booking-settings-dialog" aria-labelledby="access-create-title" closedby="any">
+   <div class="booking-settings-heading">
+    <h3 id="access-create-title">สร้างบัญชีเจ้าหน้าที่</h3>
+    <form method="dialog"><button type="submit" class="action" aria-label="ปิด"><?= workspaceIcon('close') ?></button></form>
+   </div>
    <form method="post" class="admin-access-form" id="access-create-form">
     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
     <label>ชื่อผู้ใช้<input name="username" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" autocomplete="off"></label>
@@ -1480,7 +1489,7 @@ function workspaceInfo(string $page, ?array $release = null): void
     <button class="action" type="button" id="access-username-template">เติมชื่อผู้ใช้จากพื้นที่</button>
     <button class="action primary" name="action" value="create"><?= workspaceIcon('users') ?>สร้างบัญชีและรหัสผ่าน</button>
    </form>
-  </details><?php else: ?><p>บัญชีตัวอย่างสำหรับดูรูปแบบการจัดสิทธิ์</p><?php endif; ?>
+  </dialog><?php else: ?><p>บัญชีตัวอย่างสำหรับดูรูปแบบการจัดสิทธิ์</p><?php endif; ?>
   <div class="access-region-groups" id="access-account-list">
   <?php
   $provinceByCode=array_column($provinces,null,'code');
@@ -1558,6 +1567,9 @@ function workspaceInfo(string $page, ?array $release = null): void
    };
    region.addEventListener('change',filterProvinces);
    filterProvinces();
+  });
+  document.getElementById('access-create-trigger')?.addEventListener('click',()=>{
+   document.getElementById('access-create-dialog').showModal();
   });
   const createAccessForm=document.getElementById('access-create-form');
   document.getElementById('access-username-template')?.addEventListener('click',()=>{

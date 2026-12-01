@@ -977,11 +977,17 @@ function accessFields(array $record, array $provinces): void
     <label>บทบาท<select name="role" required>
      <?php foreach (ANEMIA_REPORT_ROLES as $key=>$label): ?><option value="<?= esc($key) ?>" <?= ($record['role'] ?? '') === $key ? 'selected' : '' ?>><?= esc($label) ?></option><?php endforeach; ?>
     </select></label>
-    <label>เขตสำหรับบัญชีระดับเขต<select name="region"><option value="">เลือกเขต</option>
-     <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= (int)($record['region'] ?? 0) === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
+    <?php
+    $selectedRegion=(int)($record['region']??0);
+    if (!$selectedRegion && !empty($record['province_code'])) {
+        $selectedRegion=(int)(array_column($provinces,'region','code')[$record['province_code']]??0);
+    }
+    ?>
+    <label>เขตสุขภาพ<select name="region"><option value="">ทุกเขตสุขภาพ</option>
+     <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $selectedRegion === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
     </select></label>
     <label>จังหวัดสำหรับบัญชีระดับจังหวัด<select name="province"><option value="">เลือกจังหวัด</option>
-     <?php foreach ($provinces as $province): ?><option value="<?= esc($province['code']) ?>" <?= ($record['province_code'] ?? '') === $province['code'] ? 'selected' : '' ?>><?= esc($province['name']) ?></option><?php endforeach; ?>
+     <?php foreach ($provinces as $province): ?><option value="<?= esc($province['code']) ?>" data-region="<?= (int)$province['region'] ?>" <?= ($record['province_code'] ?? '') === $province['code'] ? 'selected' : '' ?>><?= esc($province['name']) ?></option><?php endforeach; ?>
     </select></label>
     <label class="admin-check"><input type="checkbox" name="enabled" value="1" <?= (int)($record['enabled'] ?? 1) ? 'checked' : '' ?>> เปิดให้เข้าใช้งาน</label>
     <?php
@@ -1481,6 +1487,20 @@ function workspaceInfo(string $page, ?array $release = null): void
     <?php endif; ?>
   <?php endforeach; ?>
   </div>
+  <script>
+  document.querySelectorAll('.admin-access-form').forEach(form=>{
+   const {region,province}=form.elements;
+   const filterProvinces=()=>{
+    for(const option of province.options){
+     const outside=Boolean(region.value&&option.dataset.region&&option.dataset.region!==region.value);
+     if(outside&&option.selected)province.value='';
+     option.hidden=option.disabled=outside;
+    }
+   };
+   region.addEventListener('change',filterProvinces);
+   filterProvinces();
+  });
+  </script>
   <?php elseif ($view === 'usage-audit'): ?>
    <?php require __DIR__ . '/_private/usage-audit-view.php'; ?>
   <?php elseif ($view === 'voice-coach'): ?>

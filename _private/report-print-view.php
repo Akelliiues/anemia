@@ -24,7 +24,7 @@ if (in_array($view,['evaluation','activity'],true) && !$region && $identity['rol
 <main class="report-paper">
  <header class="report-paper-header">
   <h1><?= esc($reportTitle) ?></h1>
-  <p>พื้นที่ <?= esc($reportScope) ?><?php if ($view!=='programme-report'): ?> · ช่วงเวลา <?= esc($period?workspaceThaiMonth($period):'ทุกเดือน') ?><?php endif; ?></p>
+  <p>พื้นที่ <?= esc($reportScope) ?><?php if ($view!=='programme-report'): ?> · ช่วงเวลา <?= esc($provinceDocument?anemiaProvincePeriodLabel($period):($period?workspaceThaiMonth($period):'ทุกเดือน')) ?><?php endif; ?></p>
   <?php if ($view==='evaluation'): ?><p>กลุ่มผู้ตอบ <?= esc(EVALUATION_AUDIENCES[$evaluationAudience]??'ทุกกลุ่ม') ?> · รุ่นแบบประเมิน <?= esc($selectedVersion) ?></p><?php endif; ?>
   <p>แหล่งข้อมูล <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?> · จัดทำ <?= esc(workspaceThaiShortDate(date('c')).' เวลา '.date('H:i').' น.') ?></p>
  </header>
@@ -38,6 +38,9 @@ if (in_array($view,['evaluation','activity'],true) && !$region && $identity['rol
     <tr><th scope="row"><?= esc($row['name']) ?></th><?php foreach (ANEMIA_PROVINCE_METRICS as $key=>$_): ?><td><?= number_format((int)$row[$key]) ?></td><?php endforeach; ?></tr>
    <?php endforeach; ?>
    <?php if (!$provinceReport): ?><tr><td colspan="11">ไม่มีจังหวัดในขอบเขตที่เลือก</td></tr><?php endif; ?></tbody>
+   <?php if ($provinceReport): ?><tfoot><tr><th scope="row">รวมพื้นที่ที่เลือก</th>
+    <?php foreach (ANEMIA_PROVINCE_METRICS as $key=>$_): ?><td><?= number_format(array_sum(array_column($provinceReport,$key))) ?></td><?php endforeach; ?>
+   </tr></tfoot><?php endif; ?>
   </table>
   <p class="report-note">ผลคัดกรองนับตามเดือนที่เริ่มและจังหวัดที่ผู้ใช้ระบุ ผลส่งต่อนับตามเดือนที่ส่งคำขอและจังหวัดของหน่วยบริการในทะเบียน โดยแสดงผลติดตามล่าสุดของคำขอในเดือนนั้น ยอดทั้งสองส่วนมาจากคนละชุดข้อมูล</p>
  <?php elseif ($view==='activity'): ?>

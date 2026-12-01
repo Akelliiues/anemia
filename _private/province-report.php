@@ -8,6 +8,11 @@ const ANEMIA_PROVINCE_METRICS=[
     'tested'=>'ตรวจแล้ว','confirmed'=>'ผลยืนยันโลหิตจาง',
 ];
 
+function anemiaProvincePeriodLabel(string $period): string
+{
+    return str_ends_with($period,'-all')?'ทุกเดือน ปี '.((int)substr($period,0,4)+543):workspaceThaiMonth($period);
+}
+
 function anemiaProvinceReport(PDO $db,array $provinces,string $month,bool $sample): array
 {
     $rows=[];
@@ -15,6 +20,16 @@ function anemiaProvinceReport(PDO $db,array $provinces,string $month,bool $sampl
         $rows[$province['code']]=$province+array_fill_keys(array_keys(ANEMIA_PROVINCE_METRICS),0);
     }
     if (!$rows) return [];
+    $annual=str_ends_with($month,'-all');
+    if ($sample && $annual) {
+        $year=substr($month,0,4);
+        for ($number=1;$number<=12;$number++) {
+            foreach (anemiaProvinceReport($db,$provinces,sprintf('%s-%02d',$year,$number),true) as $code=>$monthly) {
+                foreach (ANEMIA_PROVINCE_METRICS as $key=>$_) $rows[$code][$key]+=$monthly[$key];
+            }
+        }
+        return $rows;
+    }
     if ($sample) {
         require_once __DIR__.'/activity.php';
         require_once __DIR__.'/sample-reports.php';
@@ -32,10 +47,10 @@ function anemiaProvinceReport(PDO $db,array $provinces,string $month,bool $sampl
         return $rows;
     }
 
-    $begin=new DateTimeImmutable($month.'-01',new DateTimeZone('Asia/Bangkok'));
+    $begin=new DateTimeImmutable(($annual?substr($month,0,4).'-01':$month).'-01',new DateTimeZone('Asia/Bangkok'));
     $codes=array_keys($rows);
     $placeholders=implode(',',array_fill(0,count($codes),'?'));
-    $params=[$begin->format('Y-m-d'),$begin->modify('+1 month')->format('Y-m-d'),...$codes];
+    $params=[$begin->format('Y-m-d'),$begin->modify($annual?'+1 year':'+1 month')->format('Y-m-d'),...$codes];
     $activity=$db->prepare("SELECT province_code,event_name,outcome,COUNT(*) AS total
         FROM anemia_draft_activity WHERE started_on>=? AND started_on<?
         AND province_code IN ($placeholders) AND event_name IN ('start','first')

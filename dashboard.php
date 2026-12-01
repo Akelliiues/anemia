@@ -782,7 +782,12 @@ try {
     }
     if ($view==='reports') {
         require_once __DIR__.'/_private/province-report.php';
-        $reportMonth=$evaluationMonth ?: date('Y-m');
+        $reportYear=$_GET['month_year']??null;
+        $reportPeriod=array_key_exists('month_number',$_GET)
+            ?(is_string($reportYear) && ($_GET['month_number']??null)===''?$reportYear.'-all':$evaluationMonth)
+            :($_GET['month']??'');
+        $reportMonth=is_string($reportPeriod) && preg_match('/^20[0-9]{2}-(?:0[1-9]|1[0-2]|all)$/D',$reportPeriod)
+            ?$reportPeriod:date('Y').'-all';
         $provinceReport=anemiaProvinceReport($db,$provinces,$reportMonth,$sampleMode);
     }
     $attentionOnly = ($_GET['attention'] ?? '') === '1';
@@ -946,9 +951,9 @@ try {
         anemiaReportDownload($exportFormat,'anemia-satisfaction-summary',$rows);
     }
     if ($view === 'reports' && in_array($exportFormat,['csv','xlsx'],true)) {
-        $rows=[['เดือน','รหัสจังหวัด','จังหวัด','เขตสุขภาพ',...array_values(ANEMIA_PROVINCE_METRICS)]];
+        $rows=[['ช่วงเวลา','รหัสจังหวัด','จังหวัด','เขตสุขภาพ',...array_values(ANEMIA_PROVINCE_METRICS)]];
         foreach ($provinceReport as $row) {
-            $rows[]=[$reportMonth,$row['code'],$row['name'],zoneLabel((int)$row['region']),
+            $rows[]=[str_ends_with($reportMonth,'-all')?anemiaProvincePeriodLabel($reportMonth):$reportMonth,$row['code'],$row['name'],zoneLabel((int)$row['region']),
                 ...array_map(static fn($key): int=>(int)($row[$key]??0),array_keys(ANEMIA_PROVINCE_METRICS))];
         }
         anemiaReportDownload($exportFormat,'anemia-province-'.$reportMonth,$rows);
@@ -1065,7 +1070,7 @@ function workspaceReportDownloadMenu(array $filters): void
     <?php
 }
 
-function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLabel='เดือน'): void
+function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLabel='เดือน', bool $allInYear=false): void
 {
     $currentYear=(int)date('Y');
     $year=$selected!==''?(int)substr($selected,0,4):$currentYear;
@@ -1076,7 +1081,7 @@ function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLa
      <?php foreach ($years as $option): ?><option value="<?= $option ?>" <?= $option===$year?'selected':'' ?>><?= $option+543 ?></option><?php endforeach; ?>
     </select></label>
     <label><?= esc($monthLabel) ?><select name="month_number">
-     <?php if ($allowAll): ?><option value="" <?= $selected===''?'selected':'' ?>>ทุกเดือนทุกปี</option><?php endif; ?>
+     <?php if ($allowAll): ?><option value="" <?= $selected===''||str_ends_with($selected,'-all')?'selected':'' ?>><?= $allInYear?'ทุกเดือน':'ทุกเดือนทุกปี' ?></option><?php endif; ?>
      <?php for ($i=1;$i<=12;$i++):
        $number=sprintf('%02d',$i);
        $label=explode(' ',workspaceThaiMonth('2000-'.$number))[0]; ?>
@@ -1426,14 +1431,14 @@ function workspaceInfo(string $page, ?array $release = null): void
     <?php if ($canChooseRegion): ?><label>เขตสุขภาพ<select name="region"><option value="0">ทุกเขต</option>
      <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $region === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
     </select></label><?php endif; ?>
-    <?php workspaceMonthFilters($reportMonth,false); ?>
+    <?php workspaceMonthFilters($reportMonth,true,'เดือน',true); ?>
     <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดง</button>
    </form>
    <div class="actions"><?php if (!$sampleMode): ?><?php workspaceReportDownloadMenu(['view'=>'reports','region'=>$region,'month'=>$reportMonth]); ?><?php endif; ?><a class="action primary" href="dashboard.php?<?= esc(http_build_query(['view'=>'reports','region'=>$region,'month'=>$reportMonth,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a></div>
   </div>
   <section class="card admin-report province-performance" aria-labelledby="province-performance-title">
    <h2 id="province-performance-title">ผลคัดกรองและการส่งต่อรายจังหวัด</h2>
-   <p><?= esc(workspaceThaiMonth($reportMonth)) ?> · <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?></p>
+   <p><?= esc(anemiaProvincePeriodLabel($reportMonth)) ?> · <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?></p>
    <?php $shortMetrics=['started'=>'เริ่ม','completed'=>'ทำครบ','low'=>'ต่ำ','medium'=>'ปานกลาง',
        'high'=>'สูง','unknown'=>'ไม่สรุป','requested'=>'ส่งคำขอ','attended'=>'มารับบริการ',
        'tested'=>'ตรวจแล้ว','confirmed'=>'ผลยืนยัน']; ?>
@@ -1446,6 +1451,9 @@ function workspaceInfo(string $page, ?array $release = null): void
     <?php endforeach; ?>
     <?php if (!$provinceReport): ?><tr><td colspan="11">ไม่มีจังหวัดในขอบเขตที่เลือก</td></tr><?php endif; ?>
     </tbody>
+    <?php if ($provinceReport): ?><tfoot><tr><th scope="row">รวมพื้นที่ที่เลือก</th>
+     <?php foreach (ANEMIA_PROVINCE_METRICS as $key=>$_): ?><td><strong><?= number_format(array_sum(array_column($provinceReport,$key))) ?></strong></td><?php endforeach; ?>
+    </tr></tfoot><?php endif; ?>
    </table></div>
    <details class="province-report-notes">
     <summary>วิธีนับและขอบเขตข้อมูล</summary>

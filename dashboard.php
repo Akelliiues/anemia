@@ -1082,7 +1082,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v225">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v226">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1745,28 +1745,28 @@ function workspaceInfo(string $page, ?array $release = null): void
     </div>
     <?php if ($sampleSettingSaved): ?><p class="sample-saved" role="status"><?= workspaceIcon('ready') ?><?= match ($sampleSettingSaved) {'generate'=>'สร้างข้อมูลและเปิดโหมดจำลองแล้ว','clear'=>'ล้างข้อมูลจำลองและปิดโหมดจำลองแล้ว',default=>'บันทึกการตั้งค่าแล้ว'} ?></p><?php endif; ?>
     <p>รายงานจำลอง <strong><?= number_format($demoReportCount) ?></strong> ชุด · คำขอในคิวทดสอบ <strong><?= number_format($demoQueueCount) ?></strong> รายการ</p>
-    <div class="demo-data-actions">
-    <form method="post">
+    <form method="post" class="sample-setting-form sample-display-form">
      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-     <button class="action primary" name="demo_action" value="generate" type="submit"><?= workspaceIcon('chart') ?>สร้างข้อมูลจำลอง</button>
-    </form>
-    <details>
-     <summary class="action"><?= workspaceIcon('history') ?>เคลียร์ข้อมูลจำลอง</summary>
-     <form method="post" class="demo-clear-form">
-      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-      <label><input type="checkbox" name="confirm_clear" value="1" required> ยืนยันล้างรายงานและคิวทดสอบทั้งหมด ใบรับคำขอทดสอบเดิมจะใช้ตรวจสถานะไม่ได้</label>
-      <button class="action" name="demo_action" value="clear" type="submit"><?= workspaceIcon('close') ?>ยืนยันเคลียร์ข้อมูลจำลอง</button>
-     </form>
-    </details>
-    </div>
-    <form method="post" class="sample-setting-form">
-     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-     <label>สถานะข้อมูลจำลอง<select name="sample_enabled"><option value="1" <?= $sampleEnabled?'selected':'' ?>>เปิดให้ดูข้อมูลจำลอง</option><option value="0" <?= !$sampleEnabled?'selected':'' ?>>ปิดข้อมูลจำลอง</option></select></label>
-     <button class="action primary" type="submit"><?= workspaceIcon('save') ?>บันทึก</button>
+     <label>การแสดงข้อมูลจำลอง<select name="sample_enabled"><option value="1" <?= $sampleEnabled?'selected':'' ?>>เปิดให้ดูข้อมูลจำลอง</option><option value="0" <?= !$sampleEnabled?'selected':'' ?>>ปิดข้อมูลจำลอง</option></select></label>
      <label class="sample-all-regions"><input type="checkbox" name="sample_all_regions" value="1" <?= $sampleAllRegions ? 'checked' : '' ?>>
       <span><strong>จำลองเปิดใช้งานครบ 13 เขตสุขภาพ</strong><small>แสดงสถานะเปิดครบ 77 จังหวัดในทะเบียนตัวอย่าง</small></span>
      </label>
+     <button class="action primary" type="submit"><?= workspaceIcon('save') ?>บันทึกการแสดงผล</button>
     </form>
+    <div class="demo-data-actions">
+    <form method="post">
+     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+     <button class="action" name="demo_action" value="generate" type="submit"><?= workspaceIcon('chart') ?>สร้างข้อมูลจำลอง</button>
+    </form>
+    <details>
+     <summary class="action"><?= workspaceIcon('history') ?>ล้างข้อมูลจำลอง</summary>
+     <form method="post" class="demo-clear-form">
+      <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+      <label><input type="checkbox" name="confirm_clear" value="1" required> ยืนยันล้างรายงานและคิวทดสอบทั้งหมด ใบรับคำขอทดสอบเดิมจะใช้ตรวจสถานะไม่ได้</label>
+      <button class="action" name="demo_action" value="clear" type="submit"><?= workspaceIcon('close') ?>ยืนยันล้างข้อมูลจำลอง</button>
+     </form>
+    </details>
+    </div>
     <?php if (!empty($sampleSetting['changed_at'])): ?><p class="sample-changed"><?= workspaceIcon('history') ?>แก้ไขล่าสุด <?= esc($sampleSetting['changed_at']) ?> โดย <?= esc($sampleSetting['changed_by'] ?? '') ?></p><?php endif; ?>
    </section>
    <?php if ($sampleEnabled): ?>

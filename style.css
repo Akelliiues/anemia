@@ -3205,3 +3205,16 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 @media (max-width:390px) {
  .line-hospital-filters {grid-template-columns:minmax(0,1fr);}
 }
+
+
+
+.sample-settings-layout .sample-display-form {
+ grid-template-columns:minmax(0,16rem) minmax(0,24rem) max-content;
+ align-items:end;
+}
+.sample-display-form label.sample-all-regions {grid-column:auto;align-self:stretch;align-items:center;}
+.sample-display-form + .demo-data-actions {border-top:1px solid var(--line);padding-top:.75rem;}
+@media (max-width:760px) {
+ .sample-settings-layout .sample-display-form {grid-template-columns:minmax(0,1fr);}
+ .sample-display-form .action {justify-self:start;}
+}

@@ -1100,7 +1100,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v230">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v231">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1531,7 +1531,14 @@ function workspaceInfo(string $page, ?array $release = null): void
   ?>
   <section class="<?= $regionProvinces?'access-region-tree':'' ?>" aria-labelledby="access-region-<?= $key ?>">
    <div class="access-region-root">
-    <h2 id="access-region-<?= $key ?>"><?= esc($groupTitle) ?> <small><?= $regionProvinces?$accountCount-count($regionalAccounts):$accountCount ?> <?= $regionProvinces?'บัญชีจังหวัด':'บัญชี' ?></small></h2>
+    <h2 id="access-region-<?= $key ?>">
+     <?php if ($regionProvinces): ?>
+     <button type="button" class="card access-region-toggle" aria-expanded="false" aria-controls="access-provinces-<?= $key ?>">
+      <span><?= esc($groupTitle) ?><small><?= $accountCount-count($regionalAccounts) ?> บัญชีจังหวัด</small></span>
+      <?= workspaceIcon('next') ?>
+     </button>
+     <?php else: ?><?= esc($groupTitle) ?> <small><?= $accountCount ?> บัญชี</small><?php endif; ?>
+    </h2>
     <?php if ($regionalAccounts): ?>
      <div class="admin-accounts hosted-access-accounts">
       <?php foreach ($regionalAccounts as $account) $renderAccount($account); ?>
@@ -1539,7 +1546,7 @@ function workspaceInfo(string $page, ?array $release = null): void
     <?php endif; ?>
    </div>
    <?php if ($regionProvinces): ?>
-   <ul class="access-province-branches">
+   <ul class="access-province-branches" id="access-provinces-<?= $key ?>" hidden>
     <?php foreach ($regionProvinces as $code=>$province): $provinceAccounts=$group[$code]??[]; ?>
     <li>
      <div class="access-province-heading">
@@ -1625,6 +1632,13 @@ function workspaceInfo(string $page, ?array $release = null): void
   const accessDialog=document.getElementById('access-account-dialog');
   const accessForm=document.getElementById('access-account-form');
   document.getElementById('access-account-list').addEventListener('click',event=>{
+   const toggle=event.target.closest('.access-region-toggle');
+   if(toggle){
+    const branches=document.getElementById(toggle.getAttribute('aria-controls'));
+    branches.hidden=!branches.hidden;
+    toggle.setAttribute('aria-expanded',String(!branches.hidden));
+    return;
+   }
    const add=event.target.closest('[data-add-province]');
    if(add&&createAccessForm){
     const fields=createAccessForm.elements;

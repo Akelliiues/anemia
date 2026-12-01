@@ -3226,20 +3226,26 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 #access-account-form[hidden] {display:none;}
 
 .access-region-groups {display:grid;gap:.9rem;margin-top:1rem;}
-.access-region-groups section > h2 {margin:0;font-size:1rem;}
+.access-region-root > h2 {margin:0;font-size:1rem;}
 .access-region-groups h2 small {margin-inline-start:.4rem;color:var(--muted);font-weight:500;}
 .access-region-groups .hosted-access-accounts {grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));margin:.4rem 0 0;}
 
 .access-region-tree {display:grid;grid-template-columns:minmax(0,16rem) minmax(0,1fr);align-items:start;}
 .access-region-root {padding-block:.55rem;}
+.access-region-tree .access-region-root {padding:0;}
+.access-region-toggle {display:flex;align-items:center;justify-content:space-between;gap:.45rem;width:100%;min-height:2.5rem;padding:.23rem .55rem;border-radius:.65rem;color:var(--ink);text-align:start;line-height:1.25;}
+.access-region-toggle small {display:block;margin-inline-start:0;font-size:.75rem;}
+.access-region-toggle > svg {width:1rem;height:1rem;flex:none;color:var(--violet);}
+.access-region-toggle[aria-expanded=true] {border-color:var(--violet);}
+.access-province-branches[hidden] {display:none;}
 .access-province-branches {position:relative;list-style:none;padding:0 0 0 1.6rem;margin:0;}
-.access-province-branches::before {content:"";position:absolute;left:0;top:1.15rem;width:.8rem;border-top:1px solid var(--violet);}
+.access-province-branches::before {content:"";position:absolute;left:0;top:1.25rem;width:.8rem;border-top:1px solid var(--violet);}
 .access-province-branches li {position:relative;padding:0 0 .4rem;}
 .access-province-branches li::before {content:"";position:absolute;left:-.8rem;top:0;bottom:0;border-left:1px solid var(--violet);}
-.access-province-branches li:first-child::before {top:1.15rem;}
-.access-province-branches li:last-child::before {bottom:auto;height:1.15rem;}
+.access-province-branches li:first-child::before {top:1.25rem;}
+.access-province-branches li:last-child::before {bottom:auto;height:1.25rem;}
 .access-province-branches li:only-child::before {display:none;}
-.access-province-branches li::after {content:"";position:absolute;left:-.8rem;top:1.15rem;width:.8rem;border-top:1px solid var(--violet);}
+.access-province-branches li::after {content:"";position:absolute;left:-.8rem;top:1.25rem;width:.8rem;border-top:1px solid var(--violet);}
 .access-province-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.5rem;padding:.2rem .45rem;border:1px solid var(--line);border-radius:.65rem;}
 .access-province-heading > :is(span,details) {min-width:0;padding-block:.22rem;}
 .access-province-heading small {margin-inline-start:.35rem;color:var(--muted);}
@@ -3247,5 +3253,7 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .access-province-heading > .action svg {width:1rem;height:1rem;}
 @media (max-width:650px) {
  .access-region-tree {grid-template-columns:minmax(0,1fr);}
- .access-province-branches {margin-inline-start:.5rem;}
+ .access-region-tree .access-region-root {padding-bottom:.6rem;}
+ .access-province-branches {margin-inline-start:1rem;}
+ .access-province-branches::before {top:-.6rem;left:.8rem;width:0;height:1.85rem;border-top:0;border-left:1px solid var(--violet);}
 }

@@ -2529,6 +2529,23 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .service-tab--line .service-tab-icon {border-radius:50%;}
 .service-tab--line img {width:462.5%;left:-48.75%;top:-45.6%;}
 .service-tab--google img {width:133%;left:-16.7%;top:-6.2%;}
+.service-tabs :is(.service-tab--google,.service-tab--facebook) .service-tab-icon {
+ inline-size:1.75rem;
+ block-size:1.75rem;
+ border:1px solid color-mix(in srgb,var(--soft-surface) 85%,white);
+ border-radius:.55rem;
+ background:linear-gradient(145deg,color-mix(in srgb,var(--soft-surface) 65%,white),var(--soft-surface));
+ box-shadow:2px 2px 4px #23173d25,-2px -2px 4px color-mix(in srgb,var(--soft-surface) 58%,transparent);
+}
+.service-tab--google .service-tab-icon img {transform:scale(.7);}
+.service-tab--facebook .service-tab-icon .participant-provider-mark {
+ inline-size:1.12rem;
+ block-size:1.12rem;
+ border-radius:.32rem;
+ background:linear-gradient(145deg,#3886ff,#0757d7);
+ font-size:.86rem;
+ line-height:1;
+}
 .service-tab--thaid img {width:281%;left:-90.4%;top:-23.5%;}
 
 .guide-topics {display:flex;flex-wrap:wrap;gap:.5rem;padding-bottom:1rem;border-bottom:1px solid var(--line);}

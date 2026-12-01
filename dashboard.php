@@ -459,6 +459,29 @@ try {
         $networkNotice=$_SESSION['network_notice']??'';
         unset($_SESSION['network_notice']);
     }
+    if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['line_action']) &&
+        (($view==='services' && $isAdmin && ($_GET['service']??'')==='line-messaging') ||
+         ($view==='network' && ($_GET['network_tab']??'')==='line'))) {
+        $action=$_POST['line_action'];
+        if ((!$isAdmin && !in_array($grant['scope_kind']??'',['region','province','district'],true)) ||
+            !is_string($_POST['csrf']??null) || !hash_equals($token,$_POST['csrf']) ||
+            !in_array($action,['line-link','line-unlink'],true)) {
+            http_response_code(403); exit('ไม่มีสิทธิ์ดำเนินการหรือคำขอหมดอายุ');
+        }
+        require_once __DIR__.'/_private/service-settings.php';
+        require_once __DIR__.'/_private/line-messaging.php';
+        try {
+            $_SESSION['line_notice']=anemiaLineSaveRoute($db,$isAdmin,$grant,$_POST);
+        } catch (DomainException $error) {
+            $_SESSION['line_notice']=$error->getMessage();
+        }
+        $return=$view==='services'?['view'=>'services','service'=>'line-messaging']:['view'=>'network','network_tab'=>'line'];
+        foreach (['line_region','line_province','line_district','line_search','line_status','line_page','line_hcode'] as $key) {
+            if (is_string($_GET[$key]??null) && strlen($_GET[$key])<=120) $return[$key]=$_GET[$key];
+        }
+        header('Location: dashboard.php?'.http_build_query($return).'#line-hospitals',true,303);
+        exit;
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') === 'change_password') {
         header('Content-Type: application/json; charset=UTF-8');
         $reply = static function (int $status,string $message): never {
@@ -664,9 +687,6 @@ try {
                     usageAuditWrite($db,$identity,'data-change','service-'.$service);
                     if ($service==='otp') unset($_SESSION['service_otp_test'],$_SESSION['service_otp_verified_at']);
                     $_SESSION['service_notice']='บันทึกค่าบริการแล้ว';
-                } elseif ($service==='line-messaging' && in_array($action,['line-link','line-unlink'],true)) {
-                    require_once __DIR__.'/_private/line-messaging.php';
-                    $_SESSION['service_notice']=anemiaLineSaveRoute($db,$_POST);
                 } elseif ($service==='facebook' && $action==='facebook-check') {
                     $_SESSION['service_notice']=anemiaTestFacebook();
                 } elseif ($service==='otp' && in_array($action,['otp-send','otp-check'],true)) {

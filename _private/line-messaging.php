@@ -54,19 +54,20 @@ function anemiaLinePush(string $token,string $group,array $message,string $retry
     return curl_getinfo($curl,CURLINFO_RESPONSE_CODE);
 }
 
-function anemiaLineSaveRoute(PDO $db,array $input): string
+function anemiaLineSaveRoute(PDO $db,bool $isAdmin,?array $grant,array $input): string
 {
     $code=$input['line_hcode']??'';
     $group=$input['line_group']??'';
     if (!is_string($code) || !preg_match('/^[0-9]{5}$/D',$code) || !is_string($group)) {
         throw new DomainException('กรุณาระบุ HCODE 5 หลัก');
     }
-    $facility=$db->prepare("SELECT name FROM anemia_network_facility WHERE code=? AND kind='hospital'");
-    $facility->execute([$code]);
+    [$scope,$params]=anemiaManageNetworkScope($isAdmin,$grant);
+    $facility=$db->prepare("SELECT f.name FROM anemia_network_facility f WHERE f.code=? AND f.kind='hospital' AND ($scope)");
+    $facility->execute([$code,...$params]);
     $name=$facility->fetchColumn();
     if (!$name) throw new DomainException('ไม่พบโรงพยาบาลตาม HCODE นี้ในทะเบียน');
     anemiaLineEnsure($db);
-    if (($input['service_action']??'')==='line-unlink') {
+    if (($input['line_action']??'')==='line-unlink') {
         $db->prepare('DELETE FROM anemia_line_route WHERE hcode=?')->execute([$code]);
         return 'ยกเลิกกลุ่ม LINE ของ '.$name.' แล้ว';
     }

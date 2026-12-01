@@ -1,5 +1,15 @@
 <?php
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
+$canManageLine=$isAdmin || in_array($grant['scope_kind']??'',['region','province','district'],true);
+if (($_GET['network_tab']??'')==='line' && $canManageLine) {
+    require_once __DIR__.'/service-settings.php';
+    $settings=anemiaServiceSettings('line-messaging');
+    ?>
+    <div class="actions"><a class="action" href="dashboard.php?view=network&amp;network_tab=booking"><?= workspaceIcon('calendar') ?> การรับจองออนไลน์</a></div>
+    <?php
+    require __DIR__.'/line-hospitals-view.php';
+    return;
+}
 [$networkScope,$networkParams]=anemiaManageNetworkScope($isAdmin,$grant);
 $ownFacility=!$isAdmin && ($grant['scope_kind']??'')==='facility';
 $bookingTab=$ownFacility || ($_GET['network_tab']??'')==='booking';
@@ -108,6 +118,9 @@ $hospitals=array_column(array_filter($facilities,static fn($facility)=>$facility
  <?php if (!$ownFacility): ?><nav class="actions" aria-label="จัดการเครือข่าย">
   <a class="action<?= !$bookingTab?' primary':'' ?>" href="dashboard.php?<?= esc(http_build_query(array_diff_key($bookingFilters,['network_tab'=>true]))) ?>" <?= !$bookingTab?'aria-current="page"':'' ?>><?= workspaceIcon('map') ?> แม่ข่าย</a>
   <a class="action<?= $bookingTab?' primary':'' ?>" href="dashboard.php?<?= esc(http_build_query($bookingFilters)) ?>" <?= $bookingTab?'aria-current="page"':'' ?>><?= workspaceIcon('calendar') ?> การรับจองออนไลน์</a>
+  <?php if ($canManageLine): ?>
+   <a class="action" href="<?= esc('dashboard.php?'.http_build_query(['view'=>'network','network_tab'=>'line','line_region'=>$regionFilter?:'','line_province'=>$provinceFilter,'line_district'=>$districtFilter])) ?>"><?= workspaceIcon('message') ?> LINE แจ้งเตือน</a>
+  <?php endif; ?>
  </nav><?php endif; ?>
  <?php if ($isAdmin && $bookingTab): $trialEnabled=anemiaBookingTrialEnabled($db); ?>
   <form method="post" class="actions network-trial-actions">

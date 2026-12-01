@@ -1,0 +1,117 @@
+<?php
+if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
+[$scope,$params]=anemiaManageNetworkScope($isAdmin,$grant);
+$provinces=require __DIR__.'/provinces.php';
+$provinceNames=array_column($provinces,1,0);
+$provinceRegions=array_column($provinces,2,0);
+$districtNames=anemiaNetworkDistrictNames();
+$filter=static fn(string $key): string=>is_string($_GET[$key]??null)?$_GET[$key]:'';
+$conditions="f.kind='hospital' AND f.code REGEXP '^[0-9]{5}$' AND ($scope)";
+$areas=$db->prepare("SELECT DISTINCT f.district FROM anemia_network_facility f WHERE $conditions");
+$areas->execute($params);
+$districts=$areas->fetchAll(PDO::FETCH_COLUMN);
+$areas->closeCursor();
+$allowedProvinces=array_intersect_key($provinceRegions,array_fill_keys(array_map(static fn($d)=>substr($d,0,2),$districts),true));
+$regions=array_values(array_unique($allowedProvinces));
+sort($regions,SORT_NUMERIC);
+$region=(int)$filter('line_region');
+if (!in_array($region,$regions,true)) $region=count($regions)===1?$regions[0]:0;
+$byRegion=array_filter($allowedProvinces,static fn($value)=>$region===0||$value===$region);
+$province=$filter('line_province');
+if (!isset($byRegion[$province])) $province=count($byRegion)===1?(string)array_key_first($byRegion):'';
+$districts=array_values(array_filter($districts,static fn($d)=>$province!==''&&str_starts_with($d,$province)));
+$district=$filter('line_district');
+if (!in_array($district,$districts,true)) $district='';
+$search=substr(trim($filter('line_search')),0,120);
+if ($district!=='') {
+    $conditions.=' AND f.district=?';
+    $params[]=$district;
+} elseif ($province!=='') {
+    $conditions.=' AND f.district LIKE ?';
+    $params[]=$province.'%';
+} elseif ($region!==0 && $byRegion) {
+    $conditions.=' AND LEFT(f.district,2) IN ('.implode(',',array_fill(0,count($byRegion),'?')).')';
+    array_push($params,...array_keys($byRegion));
+}
+if ($search!=='') {
+    $conditions.=" AND (f.code LIKE ? ESCAPE '!' OR f.name LIKE ? ESCAPE '!')";
+    $term='%'.strtr($search,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+    array_push($params,$term,$term);
+}
+$configured=isset($settings['updated_at']) && empty($settings['locked']);
+$join=$configured?'LEFT JOIN anemia_line_route r ON r.hcode=f.code':'';
+$linked=$configured?'r.hcode IS NOT NULL':'0';
+$status=$filter('line_status');
+if ($status==='linked') $conditions.=" AND ($linked)";
+if ($status==='unlinked') $conditions.=" AND NOT ($linked)";
+$page=max(1,min(1000,(int)$filter('line_page')));
+$offset=($page-1)*20;
+$query=$db->prepare("SELECT f.code,f.name,f.district,$linked AS linked FROM anemia_network_facility f $join WHERE $conditions
+    ORDER BY f.district,f.name,f.code LIMIT 21 OFFSET $offset");
+$query->execute($params);
+$rows=$query->fetchAll(PDO::FETCH_ASSOC);
+$hasNext=count($rows)>20;
+if ($hasNext) array_pop($rows);
+$context=$view==='services'?['view'=>'services','service'=>'line-messaging']:['view'=>'network','network_tab'=>'line'];
+$filters=$context+['line_region'=>$region?:'','line_province'=>$province,'line_district'=>$district,'line_search'=>$search,'line_status'=>$status];
+$url=static fn(array $extra=[]): string=>'dashboard.php?'.http_build_query($filters+$extra);
+$selected=$filter('line_hcode');
+$lineNotice=$_SESSION['line_notice']??'';
+unset($_SESSION['line_notice']);
+?>
+<section class="card" id="line-hospitals">
+ <h3><?= workspaceIcon('hospital') ?> กลุ่ม LINE ของโรงพยาบาล</h3>
+ <?php if (!$configured): ?><p class="notice">ผู้ดูแลหลักต้องบันทึกการตั้งค่า LINE ที่เมนูการเชื่อมต่อบริการก่อนผูกกลุ่ม</p><?php endif; ?>
+ <p>รพ.สต. ใช้กลุ่มของโรงพยาบาลแม่ข่ายตามทะเบียนโดยอัตโนมัติ</p>
+ <form class="network-form service-form" method="get">
+  <?php foreach ($context as $key=>$value): ?><input type="hidden" name="<?= esc($key) ?>" value="<?= esc($value) ?>"><?php endforeach; ?>
+  <label>เขตสุขภาพ<select name="line_region" onchange="this.form.elements.line_province.value='';this.form.elements.line_district.value='';this.form.requestSubmit()">
+   <?php if (count($regions)!==1): ?><option value="">ทุกเขตในสิทธิ์</option><?php endif; ?>
+   <?php foreach ($regions as $id): ?><option value="<?= $id ?>" <?= $id===$region?'selected':'' ?>>เขตสุขภาพที่ <?= $id ?></option><?php endforeach; ?>
+  </select></label>
+  <label>จังหวัด<select name="line_province" onchange="this.form.elements.line_district.value='';this.form.requestSubmit()">
+   <option value="">ทุกจังหวัดในพื้นที่</option>
+   <?php foreach ($byRegion as $code=>$_): ?><option value="<?= esc((string)$code) ?>" <?= (string)$code===$province?'selected':'' ?>><?= esc($provinceNames[$code]) ?></option><?php endforeach; ?>
+  </select></label>
+  <label>อำเภอ / เขต<select name="line_district">
+   <option value="">ทุกอำเภอ / เขต</option>
+   <?php foreach ($districts as $code): ?><option value="<?= esc($code) ?>" <?= $code===$district?'selected':'' ?>><?= esc($districtNames[$code]??$code) ?></option><?php endforeach; ?>
+  </select></label>
+  <label>ชื่อโรงพยาบาลหรือ HCODE <input type="search" name="line_search" maxlength="120" value="<?= esc($search) ?>"></label>
+  <label>สถานะกลุ่ม LINE<select name="line_status">
+   <option value="">ทั้งหมด</option><option value="linked" <?= $status==='linked'?'selected':'' ?>>ผูกกลุ่มแล้ว</option><option value="unlinked" <?= $status==='unlinked'?'selected':'' ?>>ยังไม่ผูกกลุ่ม</option>
+  </select></label>
+  <div class="network-actions"><button class="action" type="submit"><?= workspaceIcon('filter') ?> แสดงโรงพยาบาล</button></div>
+ </form>
+ <?php if ($lineNotice!==''): ?><p class="notice" role="status"><?= esc($lineNotice) ?></p><?php endif; ?>
+ <?php if (!$rows): ?><p>ไม่พบโรงพยาบาลตามตัวกรองนี้</p><?php else: ?>
+ <div class="tablewrap"><table class="admin-table">
+  <thead><tr><th>โรงพยาบาล / HCODE</th><th>จังหวัด / อำเภอ</th><th>กลุ่ม LINE</th><th>จัดการ</th></tr></thead>
+  <tbody><?php foreach ($rows as $row): $code=$row['code']; ?>
+   <tr>
+    <th scope="row"><?= esc($row['name']) ?><br><small><?= esc($code) ?></small></th>
+    <td><?= esc($provinceNames[substr($row['district'],0,2)]??'—') ?><br><small><?= esc($districtNames[$row['district']]??$row['district']) ?></small></td>
+    <td><?= $row['linked']?'ผูกกลุ่มแล้ว':'ยังไม่ผูกกลุ่ม' ?></td>
+    <td><a class="action" href="<?= esc($url(['line_page'=>$page,'line_hcode'=>$code])) ?>#line-group-form">ตั้งค่า LINE</a></td>
+   </tr>
+  <?php endforeach; ?></tbody>
+ </table></div>
+ <?php foreach ($rows as $row): if ($row['code']!==$selected) continue; ?>
+  <form id="line-group-form" class="network-form service-form" method="post" action="<?= esc($url(['line_page'=>$page,'line_hcode'=>$selected])) ?>#line-hospitals">
+   <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+   <input type="hidden" name="line_hcode" value="<?= esc($selected) ?>">
+   <p><strong><?= esc($row['name']) ?></strong> · HCODE <?= esc($selected) ?></p>
+   <label>Group ID ของ LINE <input name="line_group" maxlength="33" autocomplete="off"></label>
+   <div class="network-actions">
+    <button class="action primary" name="line_action" value="line-link" <?= !$configured?'disabled':'' ?>>ทดสอบและบันทึกกลุ่ม</button>
+    <?php if ($row['linked']): ?><button class="action" name="line_action" value="line-unlink">ยกเลิกการผูกกลุ่ม</button><?php endif; ?>
+   </div>
+  </form>
+ <?php endforeach; ?>
+ <?php if ($page>1 || $hasNext): ?><nav class="actions" aria-label="หน้าโรงพยาบาล">
+  <?php if ($page>1): ?><a class="action" href="<?= esc($url(['line_page'=>$page-1])) ?>#line-hospitals">ก่อนหน้า</a><?php endif; ?>
+  <span>หน้า <?= $page ?></span>
+  <?php if ($hasNext): ?><a class="action" href="<?= esc($url(['line_page'=>$page+1])) ?>#line-hospitals">ถัดไป</a><?php endif; ?>
+ </nav><?php endif; ?>
+ <?php endif; ?>
+</section>

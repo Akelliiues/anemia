@@ -68,29 +68,11 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
  </form>
  <?php if ($serviceTab==='line-messaging'):
     require_once __DIR__.'/line-messaging.php';
-    $routes=[];
-    $delivery=[];
-    if (isset($settings['updated_at'])) {
-        $routes=$db->query("SELECT r.hcode,f.name FROM anemia_line_route r JOIN anemia_network_facility f ON f.code=r.hcode ORDER BY f.name")->fetchAll(PDO::FETCH_ASSOC);
-        $delivery=$db->query("SELECT receipt,status,http_status FROM anemia_line_delivery ORDER BY created_at DESC,receipt DESC LIMIT 12")->fetchAll(PDO::FETCH_ASSOC);
-    }
+    require __DIR__.'/line-hospitals-view.php';
+    $delivery=isset($settings['updated_at'])
+        ?$db->query("SELECT receipt,status FROM anemia_line_delivery ORDER BY created_at DESC,receipt DESC LIMIT 12")->fetchAll(PDO::FETCH_ASSOC)
+        :[];
  ?>
-  <h3>กลุ่มรับแจ้งเตือน</h3>
-  <p>ตั้งครั้งเดียวต่อโรงพยาบาล รพ.สต. ใช้กลุ่มของโรงพยาบาลแม่ข่ายตามทะเบียน HCODE โดยอัตโนมัติ</p>
-  <form class="network-form service-form" method="post">
-   <input type="hidden" name="csrf" value="<?= esc($token) ?>">
-   <input type="hidden" name="service" value="line-messaging">
-   <label>HCODE โรงพยาบาล <input name="line_hcode" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required></label>
-   <label>Group ID ของ LINE <input name="line_group" maxlength="33" autocomplete="off"></label>
-   <div class="network-actions">
-    <button class="action primary" name="service_action" value="line-link">ทดสอบและบันทึกกลุ่ม</button>
-    <button class="action" name="service_action" value="line-unlink">ยกเลิกการผูกกลุ่ม</button>
-   </div>
-  </form>
-  <p class="notice">โหมดทดสอบใช้ปุ่มส่งข้อความทดสอบ เมื่อเปิดใช้จริง ระบบจะเข้าคิวส่งอัตโนมัติผ่านงานเบื้องหลังบนโฮสต์</p>
-  <?php if ($routes): ?><ul><?php foreach ($routes as $route): ?>
-   <li><?= esc($route['name']) ?> · <?= esc($route['hcode']) ?></li>
-  <?php endforeach; ?></ul><?php endif; ?>
   <?php if ($delivery): ?>
    <h3>สถานะการส่งล่าสุด</h3>
    <ul><?php foreach ($delivery as $item): ?>

@@ -1119,7 +1119,7 @@ function workspaceReportYearPeriod(array $filters): string
         ?$period:date('Y').'-all';
 }
 
-function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLabel='เดือน', bool $allInYear=false): void
+function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLabel='เดือน'): void
 {
     $currentYear=(int)date('Y');
     $year=$selected!==''?(int)substr($selected,0,4):$currentYear;
@@ -1130,7 +1130,7 @@ function workspaceMonthFilters(string $selected, bool $allowAll, string $monthLa
      <?php foreach ($years as $option): ?><option value="<?= $option ?>" <?= $option===$year?'selected':'' ?>><?= $option+543 ?></option><?php endforeach; ?>
     </select></label>
     <label><?= esc($monthLabel) ?><select name="month_number">
-     <?php if ($allowAll): ?><option value="" <?= $selected===''||str_ends_with($selected,'-all')?'selected':'' ?>><?= $allInYear?'ทุกเดือน':'ทุกเดือนทุกปี' ?></option><?php endif; ?>
+     <?php if ($allowAll): ?><option value="" <?= $selected===''||str_ends_with($selected,'-all')?'selected':'' ?>>ทุกเดือน</option><?php endif; ?>
      <?php for ($i=1;$i<=12;$i++):
        $number=sprintf('%02d',$i);
        $label=explode(' ',workspaceThaiMonth('2000-'.$number))[0]; ?>
@@ -1421,7 +1421,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    <?php if ($canChooseRegion): ?><label>เขตสุขภาพ<select name="region"><option value="0">ทุกเขต</option>
     <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $region === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
    </select></label><?php endif; ?>
-   <?php workspaceMonthFilters($activityMonth,true,'เดือนที่เริ่มประเมิน',true); ?>
+   <?php workspaceMonthFilters($activityMonth,true,'เดือนที่เริ่มประเมิน'); ?>
    <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดงข้อมูล</button>
   </form>
   <div class="actions">
@@ -1481,7 +1481,7 @@ function workspaceInfo(string $page, ?array $release = null): void
     <?php if ($canChooseRegion): ?><label>เขตสุขภาพ<select name="region"><option value="0">ทุกเขต</option>
      <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $region === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
     </select></label><?php endif; ?>
-    <?php workspaceMonthFilters($reportMonth,true,'เดือน',true); ?>
+    <?php workspaceMonthFilters($reportMonth,true); ?>
     <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดง</button>
    </form>
    <div class="actions"><?php if (!$sampleMode): ?><?php workspaceReportDownloadMenu(['view'=>'reports','region'=>$region,'month'=>$reportMonth]); ?><?php endif; ?><a class="action primary" href="dashboard.php?<?= esc(http_build_query(['view'=>'reports','region'=>$region,'month'=>$reportMonth,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a></div>

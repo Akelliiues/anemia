@@ -211,14 +211,25 @@ try {
         header('Location: dashboard.php?view=overview'.($sampleEnabled?'&preview=sample':''),true,303);
         exit;
     }
-    if (!$sampleEnabled) {
-        unset($_SESSION['preview_sample']);
-    }
     $sampleViews = ['overview','reports','activity','evaluation','assessment','audit','access'];
-    if ($sampleEnabled && in_array($_GET['preview'] ?? '', ['sample','live'], true)) {
-        $_SESSION['preview_sample'] = $_GET['preview'] === 'sample';
+    $canSwitchDataMode=$sampleEnabled && in_array($view,$sampleViews,true) && ($view!=='access'||$isAdmin);
+    $sampleMode=false;
+    if ($canSwitchDataMode) {
+        $preview=$_GET['preview']??null;
+        if (in_array($preview,['sample','live'],true)) {
+            $sampleMode=$preview==='sample';
+            if (($_GET['format']??'')!=='print' && !isset($_GET['download']) && $_SERVER['REQUEST_METHOD']==='GET') {
+                $save=$db->prepare('INSERT INTO anemia_staff_data_mode (username,use_sample) VALUES (?,?)
+                    ON DUPLICATE KEY UPDATE use_sample=VALUES(use_sample)');
+                $save->execute([$staff,(int)$sampleMode]);
+            }
+        } else {
+            $lookup=$db->prepare('SELECT use_sample FROM anemia_staff_data_mode WHERE username=?');
+            $lookup->execute([$staff]);
+            $stored=$lookup->fetchColumn();
+            $sampleMode=$stored===false ? ($_SESSION['preview_sample']??true) : (bool)$stored;
+        }
     }
-    $sampleMode = !($view==='access' && !$isAdmin) && $sampleEnabled && ($_SESSION['preview_sample'] ?? true) && in_array($view,$sampleViews,true);
     if ($sampleMode) require __DIR__ . '/_private/sample-reports.php';
     if (!$canChooseRegion) $region = (int)($identity['province_region'] ?? $identity['region']);
     if ($view==='voice-coach') {
@@ -1280,11 +1291,11 @@ function workspaceInfo(string $page, ?array $release = null): void
  <?php endif; ?>
  <div class="admin-content" id="staff-report-content">
   <?php if (!$staffAppView): ?><div class="admin-heading"><div class="workspace-heading-row"><h1 class="title"><span class="workspace-heading-icon" aria-hidden="true"><?= workspaceIcon($tabIcons[$view] ?? 'info') ?></span><span><?= esc($view === 'overview' ? 'ภาพรวมการคัดกรองและติดตาม' : $tabs[$view]) ?></span></h1>
- <?php if ($sampleEnabled && in_array($view,$sampleViews,true)): ?>
+ <?php if ($canSwitchDataMode): ?>
   <form class="workspace-data-mode no-print" action="dashboard.php" method="get" aria-label="แหล่งข้อมูล">
    <input type="hidden" name="view" value="<?= esc($view) ?>">
    <input type="hidden" name="region" value="<?= $region ?>">
-   <input type="hidden" name="month" value="<?= esc($evaluationMonth) ?>">
+   <input type="hidden" name="month" value="<?= esc($view==='reports'?$reportMonth:$evaluationMonth) ?>">
    <?php if ($showOverviewCharts): ?>
     <input type="hidden" name="overview_year">
     <input type="hidden" name="overview_month">

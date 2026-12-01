@@ -15,7 +15,7 @@ function schoolCanAppoint(PDO $db,array $identity,array $school): bool
     return match ($identity['role']) {
         'account_admin'=>true,
         'provincial_report'=>$identity['province_code']===$school['province_code'],
-        'regional_report'=>(int)$identity['region']===(int)$school['region'] &&
+        'regional_admin','regional_report'=>(int)$identity['region']===(int)$school['region'] &&
             !schoolValue($db,"SELECT 1 FROM anemia_staff_access a JOIN anemia_staff u ON u.username=a.username
                 WHERE a.province_code=? AND u.enabled=1 AND u.role='provincial_report' LIMIT 1",[$school['province_code']]),
         default=>false,

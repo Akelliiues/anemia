@@ -70,7 +70,7 @@ function usageAuditStaffSession(PDO $db,string $username,string $event): void
 
 function usageCanPreviewTeacher(array $actor): bool
 {
-    return in_array($actor['role'],['account_admin','regional_report','provincial_report'],true);
+    return in_array($actor['role'],['account_admin','regional_admin','regional_report','provincial_report'],true);
 }
 
 function usageTeacherPreview(PDO $db,array $actor,int $schoolId,string $username): ?array
@@ -90,7 +90,7 @@ function usageAuditScope(array $identity): array
 {
     return match ($identity['role']) {
         'account_admin'=>['1=1',[]],
-        'regional_report'=>['l.region=? AND l.privilege_level<=? AND l.privilege_level>0',[(int)$identity['region'],30]],
+        'regional_admin','regional_report'=>['l.region=? AND l.privilege_level<=? AND l.privilege_level>0',[(int)$identity['region'],30]],
         'provincial_report'=>['l.province_code=? AND l.region=? AND l.privilege_level<=? AND l.privilege_level>0',
             [$identity['province_code'],(int)($identity['province_region']??0),20]],
         default=>['1=0',[]]

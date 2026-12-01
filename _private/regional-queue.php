@@ -1,6 +1,13 @@
 <?php
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
 
+function anemiaRegionalQueueAttendedSql(): string
+{
+    return "(q.state IN ('attended','test_completed','follow_up')
+        OR EXISTS (SELECT 1 FROM anemia_request_confirmation c WHERE c.receipt=q.receipt)
+        OR EXISTS (SELECT 1 FROM anemia_request_history h WHERE h.receipt=q.receipt AND h.state IN ('attended','test_completed')))";
+}
+
 function anemiaRegionalQueue(PDO $db,int $region,string $province,string $kind,string $state,int $page,bool $hasLine,bool $failedOnly=false): array
 {
     if ($region<1 || $region>13 || !preg_match('/^[0-9]{2}$/D',$province) || ($failedOnly && !$hasLine)) return [];
@@ -11,7 +18,9 @@ function anemiaRegionalQueue(PDO $db,int $region,string $province,string $kind,s
         $where[]='q.request_kind=?';
         $params[]=$kind;
     }
-    if ($state!=='') {
+    if ($state==='served') {
+        $where[]=anemiaRegionalQueueAttendedSql();
+    } elseif ($state!=='') {
         $where[]='q.state=?';
         $params[]=$state;
     }
@@ -35,14 +44,16 @@ function anemiaRegionalQueue(PDO $db,int $region,string $province,string $kind,s
 function anemiaRegionalQueueSummary(PDO $db,int $region,bool $hasLine): array
 {
     if ($region<1 || $region>13) return [];
-    $failed=$hasLine?"SUM(d.status='failed')":'0';
+    $failed=$hasLine?"SUM(q.state='pending' AND d.status='failed')":'0';
+    $served=anemiaRegionalQueueAttendedSql();
     $lineJoin=$hasLine?'LEFT JOIN anemia_line_delivery d ON d.receipt=q.receipt':'';
-    $statement=$db->prepare("SELECT p.code, COUNT(*) AS pending, COALESCE($failed,0) AS line_failed
+    $statement=$db->prepare("SELECT p.code, SUM(q.state='pending') AS pending, SUM($served) AS served,
+        COALESCE($failed,0) AS line_failed
         FROM anemia_contact_queue q
         JOIN anemia_network_facility f ON f.facility_key=q.facility_key
         JOIN anemia_province p ON p.code=LEFT(f.district,2)
         $lineJoin
-        WHERE p.region=? AND q.state='pending' GROUP BY p.code");
+        WHERE p.region=? GROUP BY p.code");
     $statement->execute([$region]);
     return array_column($statement->fetchAll(PDO::FETCH_ASSOC),null,'code');
 }

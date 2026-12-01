@@ -3,13 +3,14 @@
  <h2><?= esc($regionalProvince!==''?'คำขอจังหวัด'.$regionalProvinces[$regionalProvince]:'ภาพรวมคำขอ · '.zoneLabel($regionalRegion)) ?></h2>
  <?php if ($regionalProvince===''): ?>
  <div class="tablewrap"><table class="admin-table">
-  <thead><tr><th>จังหวัด</th><th>รอรับเรื่อง</th><th>รอรับเรื่องที่ส่ง LINE ไม่สำเร็จ</th><th>รายการ</th></tr></thead>
+  <thead><tr><th>จังหวัด</th><th>รอรับเรื่อง</th><th>เข้ารับบริการแล้ว</th><th>รอรับเรื่องที่ส่ง LINE ไม่สำเร็จ</th><th>รายการ</th></tr></thead>
   <tbody><?php foreach ($regionalProvinces as $code=>$name):
    $url='dashboard.php?'.http_build_query(['view'=>'regional-queue','province'=>$code]);
    $totals=$regionalSummary[$code]??[];
   ?>
    <tr><th scope="row"><?= esc($name) ?></th>
     <td><a href="<?= esc($url.'&status=pending') ?>" aria-label="<?= esc('ดูคำขอรอรับเรื่อง จังหวัด'.$name) ?>"><?= number_format((int)($totals['pending']??0)) ?></a></td>
+    <td><a href="<?= esc($url.'&status=served') ?>" aria-label="<?= esc('ดูคำขอที่เข้ารับบริการแล้ว จังหวัด'.$name) ?>"><?= number_format((int)($totals['served']??0)) ?></a></td>
     <td><?php if ($regionalHasLine): ?><a href="<?= esc($url.'&status=pending&line=failed') ?>" aria-label="<?= esc('ดูคำขอที่ส่ง LINE ไม่สำเร็จ จังหวัด'.$name) ?>"><?= number_format((int)($totals['line_failed']??0)) ?></a><?php else: ?>—<?php endif; ?></td>
     <td><a class="action" href="<?= esc($url) ?>"><?= workspaceIcon('next') ?> ดูคำขอ</a></td>
    </tr>
@@ -29,7 +30,7 @@
    <?php endforeach; ?>
   </select></label>
   <label>สถานะคำขอ<select name="status">
-   <?php foreach ([''=>'ทุกสถานะ']+ANEMIA_REQUEST_STATES as $value=>$label): ?>
+   <?php foreach ([''=>'ทุกสถานะ','served'=>'เคยเข้ารับบริการแล้ว']+ANEMIA_REQUEST_STATES as $value=>$label): ?>
     <option value="<?= esc($value) ?>" <?= $value===$regionalState?'selected':'' ?>><?= esc($label) ?></option>
    <?php endforeach; ?>
   </select></label>

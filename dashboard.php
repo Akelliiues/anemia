@@ -777,7 +777,7 @@ try {
         require_once __DIR__.'/_private/service-settings.php';
         $regionalKind=in_array($_GET['kind']??null,['appointment','callback'],true)?$_GET['kind']:'';
         $requestedState=$_GET['status']??'';
-        $regionalState=is_string($requestedState) && isset(ANEMIA_REQUEST_STATES[$requestedState])?$requestedState:'';
+        $regionalState=is_string($requestedState) && ($requestedState==='served' || isset(ANEMIA_REQUEST_STATES[$requestedState]))?$requestedState:'';
         $regionalPage=filter_input(INPUT_GET,'page',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000]])?:1;
         $lineSettings=anemiaServiceSettings('line-messaging');
         $regionalHasLine=isset($lineSettings['updated_at']);

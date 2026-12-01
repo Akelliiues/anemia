@@ -1536,7 +1536,13 @@ function workspaceInfo(string $page, ?array $release = null): void
   </div>
   <?php if (isset($accessNotice['error'])): ?><p class="status high" role="alert"><?= esc($accessNotice['error']) ?></p>
   <?php elseif (!empty($accessNotice['password'])): ?>
-   <div class="status" role="status"><div><strong><?= ($accessNotice['action']??'')==='reset'?'ออกรหัสชั่วคราวใหม่ให้':'สร้างบัญชี' ?> <?= esc($accessNotice['username']) ?> แล้ว</strong><p>รหัสผ่านครั้งแรก <code><?= esc($accessNotice['password']) ?></code></p><p>รหัสนี้แสดงครั้งเดียว ให้มอบแก่เจ้าของบัญชีผ่านช่องทางที่เหมาะสม</p></div></div>
+   <dialog class="booking-settings-dialog" id="access-password-result" aria-labelledby="access-password-result-title">
+    <h3 id="access-password-result-title"><?= ($accessNotice['action']??'')==='reset'?'ออกรหัสชั่วคราวแล้ว':'สร้างบัญชีแล้ว' ?></h3>
+    <p>ชื่อผู้ใช้ <strong><?= esc($accessNotice['username']) ?></strong></p>
+    <p>รหัสผ่านชั่วคราว <code><?= esc($accessNotice['password']) ?></code></p>
+    <p class="notice">รหัสนี้แสดงครั้งเดียว กรุณาส่งให้เจ้าของบัญชีโดยตรง</p>
+    <form method="dialog" class="actions"><button class="action primary" autofocus>เสร็จสิ้น</button></form>
+   </dialog>
   <?php elseif ($accessNotice): ?><p class="status" role="status">บันทึกสิทธิ์ของ <?= esc($accessNotice['username']) ?> แล้ว</p><?php endif; ?>
   <?php if (!$sampleMode): ?>
   <dialog id="access-create-dialog" class="booking-settings-dialog" aria-labelledby="access-create-title" closedby="any">
@@ -1650,12 +1656,23 @@ function workspaceInfo(string $page, ?array $release = null): void
     <?php accessFields([], $provinces,$isAdmin?null:(int)$identity['region']); ?>
     <div class="actions access-form-actions">
     <button class="action primary" name="action" value="update"><?= workspaceIcon('save') ?>บันทึกสิทธิ์</button>
-    <button class="action" name="action" value="reset" formnovalidate onclick="return confirm('ออกรหัสชั่วคราวใหม่และยกเลิกรหัสเดิมของบัญชีนี้?')"><?= workspaceIcon('lock') ?>ออกรหัสชั่วคราวใหม่</button>
+    <button type="button" class="action" id="access-reset-trigger" aria-haspopup="dialog"><?= workspaceIcon('lock') ?>ออกรหัสชั่วคราวใหม่</button>
     </div>
    </form>
    <?php endif; ?>
   </dialog>
+  <?php if (!$sampleMode): ?>
+  <dialog class="booking-settings-dialog" id="access-reset-dialog" aria-labelledby="access-reset-title">
+   <h3 id="access-reset-title">ยืนยันการออกรหัสชั่วคราวใหม่</h3>
+   <p>บัญชี <strong data-reset-username></strong> จะต้องใช้รหัสชั่วคราวเพื่อเข้าสู่ระบบและตั้งรหัสผ่านใหม่ รหัสเดิมจะใช้ไม่ได้</p>
+   <div class="actions access-form-actions">
+    <form method="dialog"><button class="action" autofocus>ยกเลิก</button></form>
+    <button type="submit" form="access-account-form" class="action primary" name="action" value="reset" formnovalidate>ยืนยันออกรหัส</button>
+   </div>
+  </dialog>
+  <?php endif; ?>
   <script>
+  document.getElementById('access-password-result')?.showModal();
   document.querySelectorAll('.admin-access-form').forEach(form=>{
    const {role,region,province}=form.elements;
    const updateProvinceVisibility=()=>{
@@ -1697,6 +1714,11 @@ function workspaceInfo(string $page, ?array $release = null): void
   });
   const accessDialog=document.getElementById('access-account-dialog');
   const accessForm=document.getElementById('access-account-form');
+  document.getElementById('access-reset-trigger')?.addEventListener('click',()=>{
+   const resetDialog=document.getElementById('access-reset-dialog');
+   resetDialog.querySelector('[data-reset-username]').textContent=accessForm.elements.username.value;
+   resetDialog.showModal();
+  });
   const accessList=document.getElementById('access-account-list');
   const setRegionExpanded=(button,expanded)=>{
    document.getElementById(button.getAttribute('aria-controls')).hidden=!expanded;

@@ -178,7 +178,7 @@ try {
     $grantQuery->execute([$staff]);
     $grant=$grantQuery->fetch(PDO::FETCH_ASSOC) ?: null;
     $canQueue=$isAdmin || ($grant['scope_kind']??'')==='facility';
-    $canRegionalQueue=$identity['role']==='regional_admin';
+    $canRegionalQueue=in_array($identity['role'],['regional_admin','provincial_report'],true);
     $canNetwork=$isAdmin || in_array($grant['scope_kind']??'',['region','province','district','facility'],true);
     [$queueScope,$queueParams]=anemiaQueueNetworkScope($isAdmin,$grant);
     if (($view==='regional-queue' && !$canRegionalQueue) || ($view==='services' && !$canViewServices) || ($view==='access' && !$canManageAccess) || (in_array($view,['assessment','audit','sample','release','sample-settings','voice-coach','members','programme-report'],true) && !$isAdmin) ||
@@ -769,7 +769,18 @@ try {
         $regionalState=is_string($requestedState) && isset(ANEMIA_REQUEST_STATES[$requestedState])?$requestedState:'';
         $regionalPage=filter_input(INPUT_GET,'page',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000]])?:1;
         $lineSettings=anemiaServiceSettings('line-messaging');
-        $regionalQueue=anemiaRegionalQueue($db,(int)$identity['region'],$regionalKind,$regionalState,$regionalPage,isset($lineSettings['updated_at']));
+        $regionalHasLine=isset($lineSettings['updated_at']);
+        $regionalIsProvince=$identity['role']==='provincial_report';
+        $regionalRegion=(int)($regionalIsProvince?$identity['province_region']:$identity['region']);
+        $regionalProvincesQuery=$db->prepare('SELECT code,name FROM anemia_province WHERE region=?'.($regionalIsProvince?' AND code=?':'').' ORDER BY name,code');
+        $regionalProvincesQuery->execute($regionalIsProvince?[$regionalRegion,$identity['province_code']]:[$regionalRegion]);
+        $regionalProvinces=$regionalProvincesQuery->fetchAll(PDO::FETCH_KEY_PAIR);
+        $regionalProvince=$regionalIsProvince?$identity['province_code']:($_GET['province']??'');
+        if (!is_string($regionalProvince) || !isset($regionalProvinces[$regionalProvince])) $regionalProvince='';
+        $regionalFailed=($_GET['line']??'')==='failed';
+        $regionalSummary=$regionalProvince===''?anemiaRegionalQueueSummary($db,$regionalRegion,$regionalHasLine):[];
+        $regionalQueue=$regionalProvince!==''
+            ?anemiaRegionalQueue($db,$regionalRegion,$regionalProvince,$regionalKind,$regionalState,$regionalPage,$regionalHasLine,$regionalFailed):[];
         $regionalNext=count($regionalQueue)>25;
         if ($regionalNext) array_pop($regionalQueue);
     }
@@ -1017,7 +1028,7 @@ $tabs['scanner-install'] = 'ติดตั้งแอปสแกน QR';
 if ($isAdmin) $tabs += ['assessment'=>'แบบประเมิน','access'=>'จัดการสิทธิ์','audit'=>'ประวัติสิทธิ์','release'=>'เวอร์ชันและอัปเดต','sample-settings'=>'จัดการข้อมูล','services'=>'การเชื่อมต่อบริการ','contact-queue'=>'คำขอนัดและติดต่อกลับ','scan-request'=>'สแกน QR คำขอ'];
 if ($canManageAccess) $tabs['access']='จัดการสิทธิ์';
 if ($canViewServices) $tabs['services']='การเชื่อมต่อบริการ';
-if ($canRegionalQueue) $tabs['regional-queue']='คำขอนัดและติดต่อกลับในเขต';
+if ($canRegionalQueue) $tabs['regional-queue']='คำขอนัดและติดต่อกลับรายจังหวัด';
 if ($canQueue) $tabs += ['contact-queue'=>'คำขอนัดและติดต่อกลับ','scan-request'=>'สแกน QR คำขอ'];
 if ($isAdmin) $tabs['programme-report']='ผลการเรียนรู้';
 if ($canNetwork) $tabs['network']='เครือข่ายหน่วยบริการ';

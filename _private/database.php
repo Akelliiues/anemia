@@ -14,11 +14,11 @@ function anemiaDatabase(array $settings): PDO
 function initializeAnemia(PDO $db, array $settings): void
 {
     $db->exec("CREATE TABLE IF NOT EXISTS anemia_schema (version INTEGER PRIMARY KEY) ENGINE=InnoDB");
-    if ($db->query('SELECT version FROM anemia_schema WHERE version=34')->fetchColumn()) return;
+    if ($db->query('SELECT version FROM anemia_schema WHERE version=40')->fetchColumn()) return;
     $lock = $db->query("SELECT GET_LOCK(CONCAT(DATABASE(), ':anemia-schema'), 10)")->fetchColumn();
     if ((int)$lock !== 1) throw new RuntimeException('migration lock unavailable');
     try {
-        if ($db->query('SELECT version FROM anemia_schema WHERE version=34')->fetchColumn()) return;
+        if ($db->query('SELECT version FROM anemia_schema WHERE version=40')->fetchColumn()) return;
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=24')->fetchColumn()) {
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=1')->fetchColumn()) {
         $db->exec("CREATE TABLE IF NOT EXISTS anemia_province (
@@ -270,6 +270,13 @@ function initializeAnemia(PDO $db, array $settings): void
             $db->exec('ALTER TABLE anemia_staff_photo MODIFY photo BLOB NULL, ADD avatar_icon VARCHAR(12) NULL');
         }
         $db->exec('INSERT IGNORE INTO anemia_schema (version) VALUES (34)');
+        if (!$db->query("SHOW COLUMNS FROM anemia_staff LIKE 'must_change_password'")->fetch()) {
+            $db->exec('ALTER TABLE anemia_staff ADD must_change_password TINYINT NOT NULL DEFAULT 0');
+        }
+        if (!$db->query("SHOW COLUMNS FROM anemia_staff LIKE 'credential_epoch'")->fetch()) {
+            $db->exec('ALTER TABLE anemia_staff ADD credential_epoch INT UNSIGNED NOT NULL DEFAULT 0');
+        }
+        $db->exec('INSERT IGNORE INTO anemia_schema (version) VALUES (40)');
     } catch (Throwable $error) {
         if ($db->inTransaction()) $db->rollBack();
         throw $error;

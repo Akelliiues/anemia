@@ -4,7 +4,7 @@ if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
 
 function usageAuditLevels(): array
 {
-    return ['account_admin'=>50,'central_report'=>40,'regional_report'=>30,'provincial_report'=>20,'school_teacher'=>10,'participant'=>5];
+    return ['account_admin'=>50,'central_report'=>40,'regional_admin'=>31,'regional_report'=>30,'provincial_report'=>20,'school_teacher'=>10,'participant'=>5];
 }
 
 function usageAuditEnsure(PDO $db): void

@@ -72,14 +72,37 @@ if (!$secure && PHP_SAPI !== 'cli-server') {
         $db = anemiaDatabase($config);
         initializeAnemia($db, $config);
         if (isset($_SESSION['username'])) {
-            $lookup = $db->prepare('SELECT username,role FROM anemia_staff WHERE username=? AND enabled=1');
-            $lookup->execute([$_SESSION['username']]);
+            $lookup = $db->prepare('SELECT username,role FROM anemia_staff WHERE username=? AND credential_epoch=? AND enabled=1 AND must_change_password=0');
+            $lookup->execute([$_SESSION['username'],(int)($_SESSION['credential_epoch']??0)]);
             $staff = $lookup->fetch(PDO::FETCH_ASSOC) ?: null;
         }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!is_string($_POST['csrf'] ?? null) || !hash_equals($token, $_POST['csrf'])) {
                 http_response_code(403);
                 $message = 'คำขอหมดอายุ กรุณาเปิดหน้าใหม่แล้วลองอีกครั้ง';
+            } elseif (($_POST['action']??'')==='first-password' && isset($_SESSION['first_password'])) {
+                $setup=$_SESSION['first_password'];
+                $new=$_POST['new_password']??null;
+                if (!is_string($new) || strlen($new)>128 || !preg_match('/^.{8,}$/usD',$new) || $new!==($_POST['confirm_password']??null)) {
+                    $message='ใช้รหัสผ่านอย่างน้อย 8 ตัวอักษร และกรอกให้ตรงกันทั้งสองช่อง';
+                } elseif (hash_equals($setup['hash'],hash_pbkdf2('sha256',$new,$setup['salt'],600000,64))) {
+                    $message='กรุณาตั้งรหัสผ่านใหม่ที่ต่างจากรหัสชั่วคราว';
+                } else {
+                    $salt=bin2hex(random_bytes(24));
+                    $hash=hash_pbkdf2('sha256',$new,$salt,600000,64);
+                    $change=$db->prepare('UPDATE anemia_staff SET salt=?,password_hash=?,must_change_password=0 WHERE username=? AND password_hash=? AND enabled=1 AND must_change_password=1');
+                    $change->execute([$salt,$hash,$setup['username'],$setup['hash']]);
+                    unset($_SESSION['first_password']);
+                    if ($change->rowCount()===1) {
+                        session_regenerate_id(true);
+                        $_SESSION=['username'=>$setup['username'],'credential_epoch'=>$setup['epoch'],'csrf'=>bin2hex(random_bytes(32)),'until'=>time()+28800];
+                        require_once __DIR__.'/_private/usage-audit.php';
+                        usageAuditStaffSession($db,$setup['username'],'login');
+                        header('Location: '.$setup['destination'],true,303);
+                        exit;
+                    }
+                    $message='รหัสชั่วคราวใช้ไม่ได้แล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
+                }
             } elseif (($_POST['action'] ?? '') === 'login') {
                 $user = is_string($_POST['username'] ?? null) ? strtolower(trim($_POST['username'])) : '';
                 $pass = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
@@ -87,16 +110,25 @@ if (!$secure && PHP_SAPI !== 'cli-server') {
                     http_response_code(429);
                     $message = 'ลองเข้าสู่ระบบใหม่ในอีกสักครู่';
                 } elseif (strlen($user) <= 40 && strlen($pass) <= 128 && $pass !== '') {
-                    $lookup = $db->prepare('SELECT username,salt,password_hash,enabled,role FROM anemia_staff WHERE username=?');
+                    $lookup = $db->prepare('SELECT username,salt,password_hash,enabled,role,must_change_password,credential_epoch FROM anemia_staff WHERE username=?');
                     $lookup->execute([$user]);
                     $account = $lookup->fetch(PDO::FETCH_ASSOC);
                     $hash = hash_pbkdf2('sha256', $pass, $account['salt'] ?? str_repeat('0', 48), 600000, 64);
                     if (hash_equals($account['password_hash'] ?? str_repeat('0', 64), $hash) && $account && (int)$account['enabled'] === 1) {
+                        $destination=$account['role']==='school_teacher'?'school-workspace.php':$afterLogin;
+                        if ((int)$account['must_change_password']===1) {
+                            session_regenerate_id(true);
+                            $_SESSION=['csrf'=>bin2hex(random_bytes(32)),'until'=>time()+600,'first_password'=>[
+                                'username'=>$account['username'],'hash'=>$account['password_hash'],'salt'=>$account['salt'],'epoch'=>(int)$account['credential_epoch'],'destination'=>$destination,
+                            ]];
+                            if ($inlineLogin) $sendInlineLogin(['destination'=>'login.php']);
+                            header('Location: login.php',true,303);
+                            exit;
+                        }
                         require_once __DIR__.'/_private/usage-audit.php';
                         usageAuditStaffSession($db,$account['username'],'login');
                         session_regenerate_id(true);
-                        $_SESSION = ['username' => $account['username'], 'csrf' => bin2hex(random_bytes(32)), 'until' => time() + 28800];
-                        $destination=$account['role']==='school_teacher'?'school-workspace.php':$afterLogin;
+                        $_SESSION = ['username' => $account['username'], 'credential_epoch'=>(int)$account['credential_epoch'], 'csrf' => bin2hex(random_bytes(32)), 'until' => time() + 28800];
                         if ($inlineLogin) $sendInlineLogin(['destination'=>$destination]);
                         header('Location: '.$destination, true, 303);
                         exit;
@@ -146,7 +178,7 @@ function esc(string $value): string { return htmlspecialchars($value, ENT_QUOTES
 
     <section class="staff-access-panel">
         <p class="staff-access-label">สำหรับเจ้าหน้าที่</p>
-        <h1>เข้าสู่ระบบ</h1>
+        <h1><?= isset($_SESSION['first_password'])?'ตั้งรหัสผ่านใหม่':'เข้าสู่ระบบ' ?></h1>
         <p class="staff-access-description">ใช้บัญชีเจ้าหน้าที่เพื่อเข้าใช้งาน Anemia Portal</p>
         <?php if (($_GET['entry'] ?? '') === 'portal'): ?>
           <nav class="participant-account-tabs" aria-label="เลือกวิธีเข้าสู่ระบบ">
@@ -158,6 +190,16 @@ function esc(string $value): string { return htmlspecialchars($value, ENT_QUOTES
           <p class="staff-access-alert" role="status"><?= esc($fault) ?></p>
         <?php else: ?>
           <?php if ($message !== ''): ?><p class="staff-access-alert" role="alert"><?= esc($message) ?></p><?php endif; ?>
+          <?php if (isset($_SESSION['first_password'])): ?>
+          <form method="post" class="staff-access-form">
+           <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+           <label for="first-password">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label>
+           <div class="staff-access-field"><input id="first-password" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
+           <label for="confirm-first-password">ยืนยันรหัสผ่านใหม่</label>
+           <div class="staff-access-field"><input id="confirm-first-password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
+           <button class="staff-access-submit" name="action" value="first-password">บันทึกรหัสผ่านและเข้าใช้งาน</button>
+          </form>
+          <?php else: ?>
           <form method="post" class="staff-access-form">
             <input type="hidden" name="csrf" value="<?= esc($token) ?>">
             <label for="staff-user">ชื่อผู้ใช้</label>
@@ -172,6 +214,7 @@ function esc(string $value): string { return htmlspecialchars($value, ENT_QUOTES
             </div>
             <button class="staff-access-submit" name="action" value="login">เข้าสู่ระบบ <span aria-hidden="true">→</span></button>
           </form>
+          <?php endif; ?>
         <?php endif; ?>
     </section>
   </div>
@@ -187,7 +230,7 @@ function esc(string $value): string { return htmlspecialchars($value, ENT_QUOTES
  const form = document.querySelector('.staff-access-form');
  if (!form) return;
  const overlay = document.getElementById('staff-login-loading');
- const button = form.querySelector('button[value="login"]');
+ const button = form.querySelector('button[name="action"]');
  let submitting = false;
  form.addEventListener('submit', event => {
   if (submitting || event.defaultPrevented) { event.preventDefault(); return; }

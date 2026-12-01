@@ -124,6 +124,7 @@ try {
         exit;
     }
     $isAdmin = $identity['role'] === 'account_admin';
+    $canManageAccess=$isAdmin || $identity['role']==='regional_admin';
     $canChooseRegion = $isAdmin || $identity['role'] === 'central_report';
     $roleLabel = $isAdmin ? 'ผู้ดูแลระบบ' : ANEMIA_REPORT_ROLES[$identity['role']];
     $schoolSummaryRequest=$view==='overview' && $_SERVER['REQUEST_METHOD']==='GET' && ($_GET['school_summary']??'')==='1';
@@ -176,7 +177,7 @@ try {
     $canQueue=$isAdmin || ($grant['scope_kind']??'')==='facility';
     $canNetwork=$isAdmin || in_array($grant['scope_kind']??'',['region','province','district','facility'],true);
     [$queueScope,$queueParams]=anemiaQueueNetworkScope($isAdmin,$grant);
-    if ((in_array($view,['access','assessment','audit','sample','release','sample-settings','services','voice-coach','members','programme-report'],true) && !$isAdmin) ||
+    if (($view==='access' && !$canManageAccess) || (in_array($view,['assessment','audit','sample','release','sample-settings','services','voice-coach','members','programme-report'],true) && !$isAdmin) ||
         (in_array($view,['contact-queue','scan-request','scanner-install'],true) && !$canQueue) || ($view==='network' && !$canNetwork)) {
         http_response_code(403); exit('บัญชีนี้ไม่มีสิทธิ์เข้าหน้านี้');
     }
@@ -213,7 +214,7 @@ try {
     if ($sampleEnabled && in_array($_GET['preview'] ?? '', ['sample','live'], true)) {
         $_SESSION['preview_sample'] = $_GET['preview'] === 'sample';
     }
-    $sampleMode = $sampleEnabled && ($_SESSION['preview_sample'] ?? true) && in_array($view,$sampleViews,true);
+    $sampleMode = !($view==='access' && !$isAdmin) && $sampleEnabled && ($_SESSION['preview_sample'] ?? true) && in_array($view,$sampleViews,true);
     if ($sampleMode) require __DIR__ . '/_private/sample-reports.php';
     if (!$canChooseRegion) $region = (int)($identity['province_region'] ?? $identity['region']);
     if ($view==='voice-coach') {
@@ -493,9 +494,10 @@ try {
         $current = $_POST['current_password'] ?? '';
         $new = $_POST['new_password'] ?? '';
         $confirm = $_POST['confirm_password'] ?? '';
+        $minimum=$isAdmin?12:8;
         if (!is_string($current) || $current === '' || strlen($current)>128 ||
-            !is_string($new) || strlen($new)>128 || preg_match('/^.{12,}$/usD',$new)!==1) {
-            $reply(422,'กรอกรหัสผ่านปัจจุบัน และตั้งรหัสใหม่อย่างน้อย 12 ตัวอักษร โดยยาวไม่เกิน 128 ไบต์');
+            !is_string($new) || strlen($new)>128 || preg_match('/^.{'.$minimum.',}$/usD',$new)!==1) {
+            $reply(422,'กรอกรหัสผ่านปัจจุบัน และตั้งรหัสใหม่อย่างน้อย '.$minimum.' ตัวอักษร โดยยาวไม่เกิน 128 ไบต์');
         }
         if ($new !== $confirm) $reply(422,'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน');
         if ($new === $current) $reply(422,'กรุณาตั้งรหัสผ่านใหม่ที่ต่างจากรหัสปัจจุบัน');
@@ -738,12 +740,12 @@ try {
             exit;
         }
         if ($sampleMode) { http_response_code(403); exit('โหมดข้อมูลจำลองใช้สำหรับดูตัวอย่าง'); }
-        if ($view !== 'access' || !$isAdmin) { http_response_code(403); exit('บัญชีนี้ไม่มีสิทธิ์แก้ข้อมูล'); }
+        if ($view !== 'access' || !$canManageAccess) { http_response_code(403); exit('บัญชีนี้ไม่มีสิทธิ์แก้ข้อมูล'); }
         if (!is_string($_POST['csrf'] ?? null) || !hash_equals($token, $_POST['csrf'])) { http_response_code(403); exit('คำขอหมดอายุ กรุณาเปิดหน้าใหม่'); }
         $action = $_POST['action'] ?? '';
         $data = anemiaAccessInput($_POST);
         try {
-            if (!$data || !in_array($action, ['create','update'], true)) throw new DomainException('ตรวจชื่อผู้ใช้ บทบาท และพื้นที่อีกครั้ง');
+            if (!$data || !in_array($action, ['create','update','reset'], true)) throw new DomainException('ตรวจชื่อผู้ใช้ บทบาท และพื้นที่อีกครั้ง');
             usageAuditEnsure($db);
             $_SESSION['access_notice'] = saveAnemiaAccess($db, $staff, $action, $data);
             usageAuditWrite($db,$identity,'access-change','access-'.$action);
@@ -854,7 +856,16 @@ try {
         $query->execute([ANEMIA_PROGRAMME_VERSION]);
         $programmeProgress=$query->fetchAll(PDO::FETCH_KEY_PAIR);
     }
-    $accessAccounts = $view === 'access' ? $db->query('SELECT s.username,s.role,s.enabled,a.region,a.province_code FROM anemia_staff s LEFT JOIN anemia_staff_access a ON a.username=s.username ORDER BY s.username')->fetchAll(PDO::FETCH_ASSOC) : [];
+    $accessAccounts=[];
+    if ($view==='access') {
+        $scope=$isAdmin?'':" WHERE s.role='provincial_report' AND p.region=?";
+        $accounts=$db->prepare('SELECT s.username,s.role,s.enabled,s.must_change_password,a.region,a.province_code
+            FROM anemia_staff s LEFT JOIN anemia_staff_access a ON a.username=s.username
+            LEFT JOIN anemia_province p ON p.code=a.province_code'.$scope.' ORDER BY s.username');
+        $accounts->execute($isAdmin?[]:[(int)$identity['region']]);
+        $accessAccounts=$accounts->fetchAll(PDO::FETCH_ASSOC);
+        if (!$isAdmin) $provinces=array_values(array_filter($provinces,static fn(array $p): bool=>(int)$p['region']===(int)$identity['region']));
+    }
     $auditRows = $view === 'audit' ? $db->query('SELECT actor,target_username,action_name,role_name,region,province_code,enabled,changed_at FROM anemia_access_audit ORDER BY id DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC) : [];
     if ($sampleMode && $view === 'assessment') {
         $forms = [['version_key'=>'sample-10q-v1','state'=>'draft'],['version_key'=>'sample-10q-v2','state'=>'เปิดใช้ในตัวอย่าง']];
@@ -955,6 +966,7 @@ $tabs = ['overview'=>'ภาพรวม','reports'=>'รายงานจั�
 $tabs['mobile'] = 'Anemia Staff';
 $tabs['scanner-install'] = 'ติดตั้งแอปสแกน QR';
 if ($isAdmin) $tabs += ['assessment'=>'แบบประเมิน','access'=>'จัดการสิทธิ์','audit'=>'ประวัติสิทธิ์','release'=>'เวอร์ชันและอัปเดต','sample-settings'=>'จัดการข้อมูล','services'=>'การเชื่อมต่อบริการ','contact-queue'=>'คำขอนัดและติดต่อกลับ','scan-request'=>'สแกน QR คำขอ'];
+if ($canManageAccess) $tabs['access']='จัดการสิทธิ์';
 if ($canQueue) $tabs += ['contact-queue'=>'คำขอนัดและติดต่อกลับ','scan-request'=>'สแกน QR คำขอ'];
 if ($isAdmin) $tabs['programme-report']='ผลการเรียนรู้';
 if ($canNetwork) $tabs['network']='เครือข่ายหน่วยบริการ';
@@ -971,20 +983,20 @@ if ($canUsageAudit) $tabs['usage-audit']='ประวัติการใช�
 $tabIcons['usage-audit']='history';
 $tabIcons['voice-coach']='play';
 $scopeName = $identity['role'] === 'provincial_report' ? ($provinces[0]['name'] ?? 'จังหวัดที่รับผิดชอบ') : ($region ? zoneLabel($region) : 'ทุกเขตสุขภาพ');
-function accessFields(array $record, array $provinces): void
+function accessFields(array $record, array $provinces, ?int $managedRegion=null): void
 {
     ?>
     <label>บทบาท<select name="role" required>
-     <?php foreach (ANEMIA_REPORT_ROLES as $key=>$label): ?><option value="<?= esc($key) ?>" <?= ($record['role'] ?? '') === $key ? 'selected' : '' ?>><?= esc($label) ?></option><?php endforeach; ?>
+     <?php foreach (($managedRegion===null?ANEMIA_REPORT_ROLES:['provincial_report'=>ANEMIA_REPORT_ROLES['provincial_report']]) as $key=>$label): ?><option value="<?= esc($key) ?>" <?= ($record['role'] ?? '') === $key ? 'selected' : '' ?>><?= esc($label) ?></option><?php endforeach; ?>
     </select></label>
     <?php
-    $selectedRegion=(int)($record['region']??0);
+    $selectedRegion=$managedRegion??(int)($record['region']??0);
     if (!$selectedRegion && !empty($record['province_code'])) {
         $selectedRegion=(int)(array_column($provinces,'region','code')[$record['province_code']]??0);
     }
     ?>
-    <label>เขตสุขภาพ<select name="region"><option value="">ทุกเขตสุขภาพ</option>
-     <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $selectedRegion === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
+    <label>เขตสุขภาพ<select name="region"><?php if ($managedRegion===null): ?><option value="">ทุกเขตสุขภาพ</option><?php endif; ?>
+     <?php foreach ($managedRegion===null?range(1,13):[$managedRegion] as $i): ?><option value="<?= $i ?>" <?= $selectedRegion === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endforeach; ?>
     </select></label>
     <label data-access-province>จังหวัดสำหรับบัญชีระดับจังหวัด<select name="province"><option value="">เลือกจังหวัด</option>
      <?php foreach ($provinces as $province): ?><option value="<?= esc($province['code']) ?>" data-region="<?= (int)$province['region'] ?>" <?= ($record['province_code'] ?? '') === $province['code'] ? 'selected' : '' ?>><?= esc($province['name']) ?></option><?php endforeach; ?>
@@ -1454,17 +1466,18 @@ function workspaceInfo(string $page, ?array $release = null): void
    </ul><?php else: ?><p>ยังไม่มีข้อเสนอแนะเพิ่มเติมในตัวกรองนี้</p><?php endif; ?>
   </section>
   <?php elseif ($view === 'access'): ?>
-  <p>บัญชีผู้ดูแลหลักจัดการบัญชีรายงานได้ การปิดบัญชีจะกันการเข้าถึงตั้งแต่คำขอครั้งถัดไป</p>
+  <p>ผู้ดูแลหลักจัดการบัญชีทุกพื้นที่ ผู้ดูแลเขตจัดการบัญชีจังหวัดในเขตของตน</p>
   <?php if (isset($accessNotice['error'])): ?><p class="status high" role="alert"><?= esc($accessNotice['error']) ?></p>
   <?php elseif (!empty($accessNotice['password'])): ?>
-   <div class="status" role="status"><div><strong>สร้างบัญชี <?= esc($accessNotice['username']) ?> แล้ว</strong><p>รหัสผ่านครั้งแรก <code><?= esc($accessNotice['password']) ?></code></p><p>รหัสนี้แสดงครั้งเดียว ให้มอบแก่เจ้าของบัญชีผ่านช่องทางที่เหมาะสม</p></div></div>
+   <div class="status" role="status"><div><strong><?= ($accessNotice['action']??'')==='reset'?'ออกรหัสชั่วคราวใหม่ให้':'สร้างบัญชี' ?> <?= esc($accessNotice['username']) ?> แล้ว</strong><p>รหัสผ่านครั้งแรก <code><?= esc($accessNotice['password']) ?></code></p><p>รหัสนี้แสดงครั้งเดียว ให้มอบแก่เจ้าของบัญชีผ่านช่องทางที่เหมาะสม</p></div></div>
   <?php elseif ($accessNotice): ?><p class="status" role="status">บันทึกสิทธิ์ของ <?= esc($accessNotice['username']) ?> แล้ว</p><?php endif; ?>
   <?php if (!$sampleMode): ?><details class="card admin-report">
    <summary>สร้างบัญชีเจ้าหน้าที่</summary>
-   <form method="post" class="admin-access-form">
+   <form method="post" class="admin-access-form" id="access-create-form">
     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
     <label>ชื่อผู้ใช้<input name="username" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" autocomplete="off"></label>
-    <?php accessFields([], $provinces); ?>
+    <?php accessFields([], $provinces,$isAdmin?null:(int)$identity['region']); ?>
+    <button class="action" type="button" id="access-username-template">เติมชื่อผู้ใช้จากพื้นที่</button>
     <button class="action primary" name="action" value="create"><?= workspaceIcon('users') ?>สร้างบัญชีและรหัสผ่าน</button>
    </form>
   </details><?php else: ?><p>บัญชีตัวอย่างสำหรับดูรูปแบบการจัดสิทธิ์</p><?php endif; ?>
@@ -1500,7 +1513,7 @@ function workspaceInfo(string $page, ?array $release = null): void
     data-enabled="<?= (int)$account['enabled'] ?>" data-editable="<?= $editable?'1':'0' ?>">
     <span class="iconbox"><?= workspaceIcon($account['role']==='account_admin'?'lock':'person') ?></span>
     <span class="access-account-copy"><strong><?= esc($account['username']) ?></strong>
-     <span class="access-account-state<?= $account['enabled']?' is-enabled':'' ?>" data-access-state><?= $account['enabled']?'เปิดใช้งาน':'ปิดใช้งาน' ?></span>
+     <span class="access-account-state<?= $account['enabled']?' is-enabled':'' ?>" data-access-state><?= !$account['enabled']?'ปิดใช้งาน':(!empty($account['must_change_password'])?'รอเปลี่ยนรหัส':'เปิดใช้งาน') ?></span>
      <small data-access-description><?= esc($roleLabel) ?><?= $scopeLabelText!==''?' · '.esc($scopeLabelText):'' ?></small>
     </span>
    </button>
@@ -1520,8 +1533,9 @@ function workspaceInfo(string $page, ?array $release = null): void
    <form method="post" class="admin-access-form" id="access-account-form" hidden>
     <input type="hidden" name="csrf" value="<?= esc($token) ?>">
     <input type="hidden" name="username">
-    <?php accessFields([], $provinces); ?>
+    <?php accessFields([], $provinces,$isAdmin?null:(int)$identity['region']); ?>
     <button class="action primary" name="action" value="update"><?= workspaceIcon('save') ?>บันทึกสิทธิ์</button>
+    <button class="action" name="action" value="reset" formnovalidate onclick="return confirm('ออกรหัสชั่วคราวใหม่และยกเลิกรหัสเดิมของบัญชีนี้?')"><?= workspaceIcon('lock') ?>ออกรหัสชั่วคราวใหม่</button>
    </form>
    <?php endif; ?>
   </dialog>
@@ -1529,7 +1543,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   document.querySelectorAll('.admin-access-form').forEach(form=>{
    const {role,region,province}=form.elements;
    const updateProvinceVisibility=()=>{
-    const regional=role.value==='regional_report';
+    const regional=['regional_report','regional_admin'].includes(role.value);
     province.closest('[data-access-province]').hidden=regional;
     province.disabled=regional;
    };
@@ -1544,6 +1558,23 @@ function workspaceInfo(string $page, ?array $release = null): void
    };
    region.addEventListener('change',filterProvinces);
    filterProvinces();
+  });
+  const createAccessForm=document.getElementById('access-create-form');
+  document.getElementById('access-username-template')?.addEventListener('click',()=>{
+   const {username,role,region,province}=createAccessForm.elements;
+   const provincial=role.value==='provincial_report';
+   const regional=['regional_admin','regional_report'].includes(role.value);
+   if((provincial&&!province.value)||(regional&&!region.value)||(!provincial&&!regional)){
+    (provincial?province:regional?region:role).focus();
+    return;
+   }
+   const used=new Set(Array.from(document.querySelectorAll('#access-account-list [data-username]'),account=>account.dataset.username));
+   const base=provincial?'anemia-p'+province.value:'anemia-zone-'+region.value.padStart(2,'0');
+   let suffix=1;
+   let candidate=provincial?base+'-01':base;
+   while(used.has(candidate))candidate=base+'-'+String(++suffix).padStart(2,'0');
+   username.value=candidate;
+   username.focus();
   });
   const accessDialog=document.getElementById('access-account-dialog');
   const accessForm=document.getElementById('access-account-form');
@@ -1563,7 +1594,8 @@ function workspaceInfo(string $page, ?array $release = null): void
      fields.username.value=username;
      fields.role.value=role;
      fields.role.dispatchEvent(new Event('change'));
-     fields.region.value=region;
+     if(region)fields.region.value=region;
+     else fields.region.selectedIndex=0;
      fields.province.value='';
      fields.region.dispatchEvent(new Event('change'));
      fields.province.value=province;
@@ -1975,7 +2007,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   <input type="hidden" name="account_action" value="change_password">
   <input type="text" name="username" value="<?= esc($staff) ?>" autocomplete="username" hidden readonly>
   <label>รหัสผ่านปัจจุบัน<input type="password" name="current_password" autocomplete="current-password" maxlength="128" required></label>
-  <label>รหัสผ่านใหม่ <small>อย่างน้อย 12 ตัวอักษร</small><input type="password" name="new_password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+  <label>รหัสผ่านใหม่ <small>อย่างน้อย <?= $isAdmin?12:8 ?> ตัวอักษร</small><input type="password" name="new_password" autocomplete="new-password" minlength="<?= $isAdmin?12:8 ?>" maxlength="128" required></label>
   <label>ยืนยันรหัสผ่านใหม่<input type="password" name="confirm_password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
   <p role="status" data-password-message></p>
   <button type="submit" class="action primary"><?= workspaceIcon('save') ?>บันทึกรหัสผ่าน</button>

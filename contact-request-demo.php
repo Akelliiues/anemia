@@ -20,6 +20,7 @@ if ((!$secure && PHP_SAPI!=='cli-server') || ($_SERVER['REQUEST_METHOD']??'')!==
 $bookingTrial=($_GET['booking']??'')==='1';
 $publicDemo=$bookingTrial || ($_GET['public']??'')==='1';
 define('ANEMIA_STAFF_BOOT',true);
+require_once __DIR__.'/_private/request-screening.php';
 require_once __DIR__.'/_private/service-settings.php';
 $otp=anemiaServiceSettings('otp');
 if ($publicDemo && !$bookingTrial && (($otp['mode']??null)!=='test') && (isset($otp['mode']) || anemiaServiceValue($otp,'ANEMIA_VERIFY_KEY') || anemiaServiceValue($otp,'ANEMIA_VERIFY_SECRET') || anemiaServiceValue($otp,'ANEMIA_VERIFY_SERVICE'))) {
@@ -50,6 +51,11 @@ try {
     $data=json_decode((string)file_get_contents('php://input',false,null,0,4097),true,6);
     if (!is_array($data)) demoContactReply(400,['error'=>'คำขอไม่ถูกต้อง']);
     if (($data['action']??null)==='start') {
+        try {
+            $screening=requestScreeningSnapshot($data);
+        } catch (InvalidArgumentException $error) {
+            demoContactReply(422,['error'=>'ข้อมูลผลคัดกรองไม่ถูกต้อง กรุณาเปิดแบบฟอร์มใหม่']);
+        }
         $index=$data['facility']??null;
         $kind=$data['kind']??null;
         $date=$data['date']??'';
@@ -91,7 +97,7 @@ try {
             $_SESSION['demo_otp_started']=time();
         }
         $token=bin2hex(random_bytes(16));
-        $_SESSION['demo_otp']=['token'=>$token,'facility'=>$facility[0],'facility_key'=>$facilityKey,'kind'=>$kind,'date'=>$date?:null,'contact'=>$prefix.' '.trim($firstName).' '.trim($lastName),'phone'=>$phone,'until'=>time()+600];
+        $_SESSION['demo_otp']=['token'=>$token,'screening'=>$screening,'facility'=>$facility[0],'facility_key'=>$facilityKey,'kind'=>$kind,'date'=>$date?:null,'contact'=>$prefix.' '.trim($firstName).' '.trim($lastName),'phone'=>$phone,'until'=>time()+600];
         demoContactReply(200,['token'=>$token,'last4'=>substr($phone,-4),'demoCode'=>'482731']);
     }
     if (($data['action']??null)!=='confirm') demoContactReply(400,['error'=>'คำขอไม่ถูกต้อง']);
@@ -116,9 +122,10 @@ try {
         }
     }
     $receipt='DE-'.strtoupper(substr($token,0,16));
-    $save=$db->prepare("INSERT INTO anemia_contact_demo_queue (receipt,facility,facility_key,request_kind,contact_name,phone,preferred_date,submitted_at)
-        VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE receipt=receipt");
-    $save->execute([$receipt,$pending['facility'],$pending['facility_key']??null,$pending['kind'],$pending['contact'],$pending['phone'],$pending['date'],date('Y-m-d H:i:s')]);
+    $save=$db->prepare("INSERT INTO anemia_contact_demo_queue (receipt,facility,facility_key,request_kind,contact_name,phone,preferred_date,submitted_at,screening_version,screening_score)
+        VALUES (?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE receipt=receipt");
+    $save->execute([$receipt,$pending['facility'],$pending['facility_key']??null,$pending['kind'],$pending['contact'],$pending['phone'],$pending['date'],date('Y-m-d H:i:s'),
+        $pending['screening']['version']??null,$pending['screening']['score']??null]);
     $db->commit();
     $_SESSION['demo_otp']=['token'=>$token,'receipt'=>$receipt,'until'=>time()+600];
     demoContactReply(200,['receipt'=>$receipt]);

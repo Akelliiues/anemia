@@ -342,9 +342,9 @@ function assessmentResult(){
  const band=assessmentBands.findLast(item=>total>=item.minimum);
  return {total,risk:band.risk};
 }
-function assessmentScoreCard(){
- if(!originalAnswers.length)return '';
- const {total,risk}=assessmentResult();
+function assessmentScoreCard(result=originalAnswers.length?assessmentResult():null){
+ if(!result)return '';
+ const {total,risk}=result;
  const current=assessmentBands.find(item=>item.risk===risk);
  const criteria=assessmentBands.map(({risk:band,label,minimum},index)=>{
   const next=assessmentBands[index+1];
@@ -792,9 +792,10 @@ const testAppointmentOtp=new URLSearchParams(location.search).get('test-otp')===
 function facilityRequestForm(site,kind,bookingTrial=false){
  const appointment=kind==='appointment';
  const siteName=escapeDirectoryText(site.name);
+ const screening=originalAnswers.length?assessmentResult():null;
  const formMarkup=`
- <form class="card facility-request-form" id="facility-request-form" data-facility-index="${site.index}" data-kind="${kind}" data-booking-trial="${bookingTrial?'1':'0'}" autocomplete="off">
-  <p class="notice">${bookingTrial?'ใช้ข้อมูลติดต่อจำลอง คำขอเข้าคิวทดสอบและไม่มีการส่ง SMS':testAppointmentOtp?'โหมดทดสอบ ชื่อและเบอร์ที่กรอกจะบันทึกในคิวทดสอบ โดยไม่มีการส่ง SMS':'โครงการใช้ชื่อและเบอร์โทรเพื่อประสานเรื่องการตรวจ และใช้เบอร์โทรเพื่อส่งรหัสยืนยันทาง SMS'}</p>
+ <form class="card facility-request-form" id="facility-request-form" ${screening?`data-screening-score="${screening.total??''}"`:''} data-facility-index="${site.index}" data-kind="${kind}" data-booking-trial="${bookingTrial?'1':'0'}" autocomplete="off">
+  <p class="notice">${bookingTrial?'ใช้ข้อมูลติดต่อจำลอง คำขอเข้าคิวทดสอบและไม่มีการส่ง SMS':testAppointmentOtp?'โหมดทดสอบ ชื่อและเบอร์ที่กรอกจะบันทึกในคิวทดสอบ โดยไม่มีการส่ง SMS':'โครงการใช้ชื่อและเบอร์โทรเพื่อประสานเรื่องการตรวจ และใช้เบอร์โทรเพื่อส่งรหัสยืนยันทาง SMS'} ${screening?'เจ้าหน้าที่หน่วยบริการที่รับคำขอจะเห็นผลคัดกรองเบื้องต้นที่แสดงด้านบน':''}</p>
   <fieldset class="facility-request-details"><legend>${icon('person')}ข้อมูลติดต่อ</legend>
   ${bookingTrial?'':`<div class="facility-name-fields">
    <label><span>คำนำหน้า</span><select id="request-prefix" required><option value="">เลือกคำนำหน้า</option><option>น.ส.</option><option>นาง</option></select></label>
@@ -823,7 +824,7 @@ function facilityRequestForm(site,kind,bookingTrial=false){
    <p data-request-facility-name>${siteName}</p></div>
    <form method="dialog"><button type="submit" class="action" aria-label="ปิดแบบฟอร์ม" autofocus>${icon('close')}</button></form>
   </header>
-  ${assessmentScoreCard()}
+  ${assessmentScoreCard(screening)}
   ${formMarkup}
  </dialog>`);
  const dialog=main.querySelector('#facility-request-dialog');
@@ -912,6 +913,7 @@ async function submitFacilityRequest(form){
  const status=form.querySelector(verifying?'#request-otp-status':'#request-start-status');
  const payload=verifying?{action:'confirm',token:form.dataset.token,code:form.querySelector('#request-otp-code').value}:{
   action:'start',facility:Number(form.dataset.facilityIndex),kind:form.dataset.kind,
+  ...(form.dataset.screeningScore!==undefined?{screening:{version:1,score:form.dataset.screeningScore===''?null:Number(form.dataset.screeningScore)}}:{}),
   ...(!bookingTrial?{prefix:form.querySelector('#request-prefix').value,firstName:form.querySelector('#request-first-name').value,
   lastName:form.querySelector('#request-last-name').value,phone:requestPhoneDigits(form.querySelector('#request-phone').value)}:{}),
   date:form.querySelector('#request-date')?.value??'',consent:form.querySelector('#request-consent').checked

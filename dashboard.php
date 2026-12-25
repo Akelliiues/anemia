@@ -31,6 +31,7 @@ if (!isset($_SESSION['username'], $_SESSION['until']) || (int)$_SESSION['until']
 define('ANEMIA_STAFF_BOOT', true);
 const STAFF_AVATAR_ICONS=['person'=>'บุคคล','leaf'=>'ใบไม้','star'=>'ดาว','flower'=>'ดอกไม้','sun'=>'ดวงอาทิตย์'];
 require __DIR__ . '/_private/request-states.php';
+require_once __DIR__ . '/_private/request-screening.php';
 function esc(string $value): string { return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function zoneLabel(int $region): string
 {
@@ -591,7 +592,7 @@ try {
             if ($deleteRequest || $state!==null) usageAuditEnsure($db);
             $db->beginTransaction();
             $contactFields=$mobileQueue?',contact_name,phone':'';
-            $lookup = $db->prepare("SELECT state,facility,facility_key,submitted_at,preferred_date,appointment_at,appointment_slot,next_contact_at$contactFields FROM $contactTable q WHERE receipt=? AND $queueScope FOR UPDATE");
+            $lookup = $db->prepare("SELECT state,facility,facility_key,submitted_at,preferred_date,appointment_at,appointment_slot,next_contact_at,screening_version,screening_score$contactFields FROM $contactTable q WHERE receipt=? AND $queueScope FOR UPDATE");
             $lookup->execute([$receipt,...$queueParams]);
             $request = $lookup->fetch(PDO::FETCH_ASSOC);
             if (!$request) { $db->rollBack(); http_response_code(404); exit('ไม่พบคำขอ'); }
@@ -670,6 +671,8 @@ try {
                 if (!$request) { $db->rollBack(); http_response_code(409); exit('สิทธิ์เข้าถึงคำขอเปลี่ยนแล้ว'); }
                 usageAuditWrite($db,$identity,'data-change',$demoQueue?'demo-queue-update':'queue-update',usageAuditFacilityArea($db,$request['facility_key']));
             }
+            $request['screening'] = requestScreeningDetails($request);
+            unset($request['screening_version'], $request['screening_score']);
             $request['actions'] = array_filter(ANEMIA_REQUEST_ACTIONS,static fn($action)=>in_array($request['state'],$action[1],true));
             $request['appointment_label'] = $request['appointment_at'] && in_array($request['state'],['scheduled','attended','test_completed','follow_up'],true) ? anemiaAppointmentLabel($request['appointment_at'],$request['appointment_slot']) : null;
             $request['next_contact_label'] = $request['next_contact_at'] ? anemiaAppointmentLabel($request['next_contact_at'],null) : null;
@@ -1924,6 +1927,11 @@ function workspaceInfo(string $page, ?array $release = null): void
      <?php if ($scannedRequest['appointment_at']): ?><div><dt>วันนัด</dt><dd><?= esc(anemiaAppointmentLabel($scannedRequest['appointment_at'],$scannedRequest['appointment_slot'])) ?></dd></div><?php endif; ?>
      <?php if ($scannedRequest['checked_in_at']): ?><div><dt>เวลาเช็กอิน</dt><dd><?= esc($scannedRequest['checked_in_at']) ?></dd></div><?php endif; ?>
     </dl>
+    <?php $screening = requestScreeningDetails($scannedRequest); ?>
+    <section class="assessment-score-card" aria-label="ผลคัดกรองเบื้องต้น">
+     <strong><?= esc($screening['summary']) ?></strong>
+     <?php if ($screening['criteria'] !== ''): ?><div class="assessment-score-criteria"><?= esc($screening['criteria']) ?></div><?php endif; ?>
+    </section>
     <div class="actions">
      <?php if (in_array($scannedRequest['state'],ANEMIA_REQUEST_ACTIONS['attended'][1],true)): ?>
       <form method="post">
@@ -2043,6 +2051,10 @@ function workspaceInfo(string $page, ?array $release = null): void
     <form method="dialog"><button class="action" aria-label="ปิด"><?= workspaceIcon('close') ?></button></form>
    </header>
    <?php if ($mobileQueue): ?><p data-timeline-contact hidden><span></span> <a></a></p><?php endif; ?>
+   <section class="assessment-score-card" data-timeline-screening aria-label="ผลคัดกรองเบื้องต้น" hidden>
+    <strong></strong>
+    <div class="assessment-score-criteria"></div>
+   </section>
    <details class="queue-timeline-history" hidden>
     <summary>ดูประวัติและขั้นถัดไป</summary>
     <ol class="queue-timeline-events"></ol>
@@ -2117,7 +2129,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    </nav>
   <?php endif; ?>
   </section>
-  <script defer src="queue-timeline.js?v=23"></script>
+  <script defer src="queue-timeline.js?v=24"></script>
   <?php elseif ($view === 'services'):
    require_once __DIR__.'/_private/service-settings.php';
    require __DIR__.'/_private/service-view.php';

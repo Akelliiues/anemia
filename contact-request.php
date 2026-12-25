@@ -19,6 +19,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' ||
     requestReply(403,['error'=>'คำขอไม่ถูกต้อง']);
 }
 define('ANEMIA_STAFF_BOOT',true);
+require_once __DIR__.'/_private/request-screening.php';
 require_once __DIR__.'/_private/service-settings.php';
 $otp=anemiaServiceSettings('otp');
 $apiKey=anemiaServiceLiveValue($otp,'ANEMIA_VERIFY_KEY');
@@ -68,6 +69,11 @@ try {
     anemiaEnsureBookingVisibility($db);
     $action=$data['action']??null;
     if ($action==='start') {
+        try {
+            $screening=requestScreeningSnapshot($data);
+        } catch (InvalidArgumentException $error) {
+            requestReply(422,['error'=>'ข้อมูลผลคัดกรองไม่ถูกต้อง กรุณาเปิดแบบฟอร์มใหม่']);
+        }
         $prefix=$data['prefix']??null; $firstName=$data['firstName']??null; $lastName=$data['lastName']??null;
         $phone=$data['phone']??null; $kind=$data['kind']??null;
         $index=$data['facility']??null; $date=$data['date']??'';
@@ -110,7 +116,7 @@ try {
         $number='+66'.substr($phone,1);
         $sent=verifyProvider($service,$apiKey,$secret,false,['To'=>$number,'Channel'=>'sms']);
         if (($sent['status']??null)!=='pending' || !preg_match('/^VE[0-9a-f]{32}$/iD',$sent['sid']??'')) throw new RuntimeException('Verification did not start');
-        $_SESSION['pending_contact_request']=['sid'=>$sent['sid'],'number'=>$number,'name'=>trim($name),'kind'=>$kind,'facility'=>$facility[0],
+        $_SESSION['pending_contact_request']=['sid'=>$sent['sid'],'screening'=>$screening,'number'=>$number,'name'=>trim($name),'kind'=>$kind,'facility'=>$facility[0],
             'facility_key'=>$facilityKey,'date'=>$date?:null,'until'=>time()+600,'attempts'=>0,'token'=>bin2hex(random_bytes(16))];
         requestReply(200,['token'=>$_SESSION['pending_contact_request']['token'],'last4'=>substr($phone,-4)]);
     }
@@ -137,8 +143,9 @@ try {
         $db->rollBack();
         requestReply(409,['error'=>'หน่วยบริการเปลี่ยนสถานะระหว่างกรอก กรุณาเลือกหน่วยอื่น ข้อมูลที่กรอกยังอยู่ในหน้านี้']);
     }
-    $save=$db->prepare('INSERT INTO anemia_contact_queue (receipt,facility,facility_key,request_kind,contact_name,phone,preferred_date,submitted_at) VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE receipt=receipt');
-    $save->execute([$receipt,$pending['facility'],$pending['facility_key']??null,$pending['kind'],$pending['name'],$pending['number'],$pending['date'],date('Y-m-d H:i:s')]);
+    $save=$db->prepare('INSERT INTO anemia_contact_queue (receipt,facility,facility_key,request_kind,contact_name,phone,preferred_date,submitted_at,screening_version,screening_score) VALUES (?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE receipt=receipt');
+    $save->execute([$receipt,$pending['facility'],$pending['facility_key']??null,$pending['kind'],$pending['name'],$pending['number'],$pending['date'],date('Y-m-d H:i:s'),
+        $pending['screening']['version']??null,$pending['screening']['score']??null]);
     if ($save->rowCount()===1 && (anemiaServiceSettings('line-messaging')['mode']??'off')==='live') {
         require_once __DIR__.'/_private/line-messaging.php';
         $db->prepare('INSERT INTO anemia_line_delivery (receipt,retry_key) VALUES (?,?)')

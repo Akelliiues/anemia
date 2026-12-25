@@ -8,6 +8,7 @@ function initializeQueueTimeline() {
  const currentLabel=currentPanel.querySelector('[data-current-label]');
  const currentDetail=currentPanel.querySelector('[data-current-detail]');
  const contactPanel=dialog.querySelector('[data-timeline-contact]');
+ const screeningPanel=dialog.querySelector('[data-timeline-screening]');
  const message=dialog.querySelector('[data-timeline-message]');
  const states=form.elements.state;
  const labels=new Map([...states.options].filter(option=>option.value).map(option=>[option.value,option.textContent]));
@@ -173,6 +174,13 @@ function initializeQueueTimeline() {
     phone.href='tel:'+(data.phone??'').replace(/[^0-9+]/g,'');
     contactPanel.hidden=false;
    }
+   if(screeningPanel && data.screening){
+    screeningPanel.querySelector('strong').textContent=data.screening.summary;
+    const criteria=screeningPanel.querySelector('.assessment-score-criteria');
+    criteria.textContent=data.screening.criteria;
+    criteria.hidden=!data.screening.criteria;
+    screeningPanel.hidden=false;
+   }
    historyPanel.hidden=false;
    addEvent(pending?currentLabel.textContent:'ส่งคำขอแล้ว',pending?'current':'done',data.submitted_at);
    data.history.forEach((event,index)=>{
@@ -237,6 +245,7 @@ function initializeQueueTimeline() {
   currentLabel.textContent='กำลังโหลดสถานะ…';
   currentDetail.hidden=true;
   if(contactPanel)contactPanel.hidden=true;
+  if(screeningPanel)screeningPanel.hidden=true;
   const receipt=button.dataset.queueTimeline;
   form.elements.receipt.value=receipt;
   dialog.querySelector('[data-timeline-receipt]').textContent=receipt;

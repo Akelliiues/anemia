@@ -14,11 +14,11 @@ function anemiaDatabase(array $settings): PDO
 function initializeAnemia(PDO $db, array $settings): void
 {
     $db->exec("CREATE TABLE IF NOT EXISTS anemia_schema (version INTEGER PRIMARY KEY) ENGINE=InnoDB");
-    if ($db->query('SELECT version FROM anemia_schema WHERE version=44')->fetchColumn()) return;
+    if ($db->query('SELECT version FROM anemia_schema WHERE version=45')->fetchColumn()) return;
     $lock = $db->query("SELECT GET_LOCK(CONCAT(DATABASE(), ':anemia-schema'), 10)")->fetchColumn();
     if ((int)$lock !== 1) throw new RuntimeException('migration lock unavailable');
     try {
-        if ($db->query('SELECT version FROM anemia_schema WHERE version=44')->fetchColumn()) return;
+        if ($db->query('SELECT version FROM anemia_schema WHERE version=45')->fetchColumn()) return;
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=40')->fetchColumn()) {
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=24')->fetchColumn()) {
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=1')->fetchColumn()) {
@@ -320,6 +320,12 @@ function initializeAnemia(PDO $db, array $settings): void
             username VARCHAR(40) PRIMARY KEY, use_sample TINYINT NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $db->exec('INSERT IGNORE INTO anemia_schema (version) VALUES (44)');
+        foreach (['anemia_contact_queue','anemia_contact_demo_queue'] as $queue) {
+            if (!$db->query("SHOW COLUMNS FROM $queue LIKE 'screening_version'")->fetchColumn()) {
+                $db->exec("ALTER TABLE $queue ADD screening_version TINYINT UNSIGNED NULL, ADD screening_score TINYINT UNSIGNED NULL");
+            }
+        }
+        $db->exec('INSERT IGNORE INTO anemia_schema (version) VALUES (45)');
     } catch (Throwable $error) {
         if ($db->inTransaction()) $db->rollBack();
         throw $error;

@@ -327,7 +327,38 @@ const nextSteps={
  high:{title:'เลือกสถานที่ตรวจ',description:'ดูหน่วยบริการและวิธีเข้ารับการตรวจ',route:'facilities',symbol:'hospital'},
  unknown:{title:'อ่านคำแนะนำได้เลย',description:'ดูขั้นตอนที่เลือกทำได้ แม้ยังจำข้อมูลได้ไม่ครบ',route:'learn',symbol:'book'}
 };
+const assessmentBands=[
+ {risk:'low',label:'ต่ำ',minimum:0},
+ {risk:'medium',label:'ปานกลาง',minimum:10},
+ {risk:'high',label:'สูง',minimum:14}
+];
+function assessmentResult(){
+ if(missingAnswerIndex()!==-1)return {total:null,risk:'unknown'};
+ let total=0;
+ questions.forEach((question,index)=>{
+  const selected=question.multi?answers[index]:[answers[index]];
+  for(const item of selected)total+=question.points[item];
+ });
+ const band=assessmentBands.findLast(item=>total>=item.minimum);
+ return {total,risk:band.risk};
+}
+function assessmentScoreCard(){
+ if(!originalAnswers.length)return '';
+ const {total,risk}=assessmentResult();
+ const current=assessmentBands.find(item=>item.risk===risk);
+ const criteria=assessmentBands.map(({risk:band,label,minimum},index)=>{
+  const next=assessmentBands[index+1];
+  const range=next?minimum+'–'+(next.minimum-1):minimum+' ขึ้นไป';
+  return `<span class="${band===risk?'is-current':''}">${label} ${range}</span>`;
+ }).join('');
+ return `<section class="assessment-score-card" aria-label="คะแนนคัดกรองเบื้องต้น">
+  <div class="assessment-score-head"><strong>คะแนนรวม ${total===null?'ยังคำนวณไม่ได้':total+' คะแนน'}</strong>
+   <span>ความเสี่ยง${current?current.label:'ยังสรุปไม่ได้'}</span></div>
+  <div class="assessment-score-criteria"><b>เกณฑ์คะแนนฉบับทดลอง</b>${criteria}</div>
+ </section>`;
+}
 function result(showWarning=false){
+ const scoreCard=assessmentScoreCard();
  const flagged=['medium','high'].includes(level);
  const needsReview=flagged&&!reviewed;
  const [title,message,symbol]=levels[level];
@@ -336,6 +367,7 @@ function result(showWarning=false){
  const reviewAction=hasMissing?button('เติมเฉพาะเรื่องที่ไม่แน่ใจ','review-missing','refresh'):button('ทบทวนคำตอบเรื่องรอบเดือน','review','refresh');
  set(panel(`<div class="result-view">${backRow()}
  <section class="result-summary status ${level}"><div class="result-copy"><span class="small">${level==='unknown'?'ขอบคุณที่ตอบเท่าที่จำได้':'ผลคัดกรองเบื้องต้น · ฉบับทดลอง'}</span><h1 class="title">${title}</h1><p>${message}</p></div><div class="result-art" aria-hidden="true"><span class="result-orbit orbit-wide"></span><span class="result-orbit orbit-inner"></span><span class="result-emblem">${illustration(level==='high'?'history':level==='low'?'pulse':'calendar')}</span><span class="result-satellite">${icon(symbol)}</span><span class="result-glint">✦</span></div></section>
+ ${scoreCard}
  <section class="card result-next"><h2>ทำอะไรต่อได้บ้าง?</h2>
  <button class="primary next-card" data-go="${next.route}">${box(next.symbol)}<span><strong>${next.title}</strong><small>${next.description}</small></span>${icon('next')}</button>
  <div class="result-links">${['low','medium'].includes(level)?`<a class="action" href="participant-programme.php">${icon('book')}เข้ากิจกรรมเรียนรู้ 12 สัปดาห์</a>`:''}${level==='high'?'':button('ดูสถานที่ตรวจ','facilities','hospital')}${button('ขอให้เจ้าหน้าที่ติดต่อกลับ','callback-directory','phone')}</div></section>
@@ -346,6 +378,7 @@ function result(showWarning=false){
  <p class="notice">${note}</p>
  ${showWarning&&flagged?`<dialog class="signal-dialog" id="risk-warning" aria-labelledby="risk-warning-title">
   ${box(symbol)}<h2 id="risk-warning-title">${title}</h2>
+  ${scoreCard}
   <p>${message}</p>
   <div class="actions">${button(next.title,next.route,next.symbol,true)}${level==='high'?button('ให้เจ้าหน้าที่ติดต่อกลับ','callback-directory','phone'):''}${needsReview&&level==='high'?button('ทบทวนคำตอบ','review-risk','refresh'):''}
   <form method="dialog"><button class="action">${icon('close')}ปิด</button></form></div>
@@ -790,6 +823,7 @@ function facilityRequestForm(site,kind,bookingTrial=false){
    <p data-request-facility-name>${siteName}</p></div>
    <form method="dialog"><button type="submit" class="action" aria-label="ปิดแบบฟอร์ม" autofocus>${icon('close')}</button></form>
   </header>
+  ${assessmentScoreCard()}
   ${formMarkup}
  </dialog>`);
  const dialog=main.querySelector('#facility-request-dialog');
@@ -1144,15 +1178,7 @@ function reviewMissing(){
  question();
 }
 function classify(){
- const points=questions.flatMap((question,index)=>{
-  const answer=answers[index];
-  return question.multi?(answer??[]).map(item=>question.points[item]):[question.points[answer]];
- });
- if(missingAnswerIndex()!==-1 || points.some(value=>value==null))level='unknown';
- else {
-  const total=points.reduce((sum,value)=>sum+value,0);
-  level=total>=14?'high':total>=10?'medium':'low';
- }
+ level=assessmentResult().risk;
  result(true);
 }
 function nextQuestion(){

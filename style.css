@@ -3450,3 +3450,8 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 #studio-options input[aria-label=คำตอบ]{flex:1 1 9rem}
 #studio-options input[type=number]{width:5.5rem}
 #studio-notice:not(:empty){padding:.55rem;border-inline-start:3px solid var(--violet)}
+
+.studio-nav button[aria-pressed=true]{background:#5536a4;color:#fff;box-shadow:inset 0 2px 5px #29195352}
+.studio-nav button[aria-pressed=false]:hover{border-color:var(--violet);color:var(--violet)}
+.staff-dashboard-page .version-summary :is(td,th):not(:first-child){text-align:center;font-variant-numeric:tabular-nums}
+.activity-report-toolbar select[name=form_version]{max-width:12rem}

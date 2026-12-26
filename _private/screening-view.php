@@ -38,10 +38,10 @@ $states=['live'=>'ใช้งานอยู่','draft'=>'ฉบับร่�
  <p role="alert" id="studio-notice"></p>
  <nav class="studio-nav" aria-label="จัดการแบบประเมิน">
  <?php foreach (['ชุดแบบประเมิน','ข้อคำถาม','เกณฑ์คะแนน','ทดลองทำ'] as $i=>$caption): ?>
-  <button class="action" type="button" data-pane="<?= $i ?>"><?= workspaceIcon(['history','book','chart','play'][$i]) ?><?= $caption ?></button>
+  <button class="action" type="button" data-pane="<?= $i ?>" aria-controls="studio-panel-<?= $i ?>"><?= workspaceIcon(['history','book','chart','play'][$i]) ?><?= $caption ?></button>
  <?php endforeach; ?>
  </nav>
- <section data-content="0">
+ <section id="studio-panel-0" data-content="0">
   <p>V1 ใช้คำถามเดิม 10 ข้อ และถามจังหวัดหลังข้อ 3 ทุกชุด ระบบยังไม่เก็บคำตอบสุขภาพรายข้อ</p>
   <div class="tablewrap"><table class="admin-table"><thead><tr><th>รุ่น</th><th>สถานะ</th><th>ข้อที่เปิด</th><th>ปรับปรุงล่าสุด</th></tr></thead><tbody>
    <?php foreach ($editions as $v=>$row): $def=$row['definition']; ?>
@@ -49,12 +49,12 @@ $states=['live'=>'ใช้งานอยู่','draft'=>'ฉบับร่�
    <?php endforeach; ?>
   </tbody></table></div>
  </section>
- <section data-content="1" hidden>
+ <section id="studio-panel-1" data-content="1" hidden>
   <div class="studio-row"><p>ข้ออายุอยู่ลำดับแรกเสมอ · คำถามจังหวัดแทรกอัตโนมัติหลังข้อที่เปิดใช้งาน 3 ข้อแรก</p>
   <?php if ($editing): ?><button class="action" id="studio-add">+ เพิ่มข้อคำถาม</button><?php endif; ?></div>
   <div id="studio-list"></div>
  </section>
- <section data-content="2" hidden>
+ <section id="studio-panel-2" data-content="2" hidden>
   <fieldset <?= $editing?'':'disabled' ?>><legend>คะแนนขั้นต่ำของแต่ละระดับ</legend>
    <div class="studio-row"><label>ปานกลาง<input type="number" min="1" max="254" id="band-medium"></label><label>สูง<input type="number" min="2" max="255" id="band-high"></label></div>
    <p id="studio-range"></p>
@@ -64,7 +64,7 @@ $states=['live'=>'ใช้งานอยู่','draft'=>'ฉบับร่�
    <?php endforeach; ?>
   </fieldset>
  </section>
- <section data-content="3" hidden><button class="action" id="studio-retry">เริ่มใหม่</button><iframe title="ทดลองทำแบบประเมิน" id="studio-frame"></iframe></section>
+ <section id="studio-panel-3" data-content="3" hidden><button class="action" id="studio-retry">เริ่มใหม่</button><iframe title="ทดลองทำแบบประเมิน" id="studio-frame"></iframe></section>
  <dialog id="studio-editor" class="booking-settings-dialog" closedby="any">
   <form id="studio-question">
    <div class="studio-row"><h3>รายละเอียดคำถาม</h3><button class="action" type="button" data-close aria-label="ปิด">×</button></div>
@@ -83,5 +83,7 @@ $states=['live'=>'ใช้งานอยู่','draft'=>'ฉบับร่�
   </form>
  </dialog>
  <script type="application/json" id="studio-data"><?= json_encode([$currentEdition['definition'],$editing,$edition],JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
- <script defer src="screening-studio.js?v=1"></script>
+ <script>
+ <?php readfile(__DIR__.'/../screening-studio.js'); ?>
+ </script>
 </section>

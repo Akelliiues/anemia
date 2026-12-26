@@ -47,8 +47,12 @@
   root.querySelectorAll('[data-pane]').forEach(b=>{b.classList.toggle('primary',b.dataset.pane===number);b.setAttribute('aria-pressed',String(b.dataset.pane===number));});
   root.querySelectorAll('[data-content]').forEach(s=>s.hidden=s.dataset.content!==number);
   if(number==='3')preview();else $('frame').removeAttribute('src');
+  if(number==='1')render();
  }
- root.querySelectorAll('[data-pane]').forEach(b=>b.onclick=()=>pane(b.dataset.pane));
+ root.querySelector('.studio-nav').addEventListener('click',event=>{
+  const tab=event.target.closest('button[data-pane]');
+  if(tab)pane(tab.dataset.pane);
+ });
  function move(from,to){
   if(!editable||!Number.isInteger(from)||from<1||to<1||to>=rows.length||from===to)return;
   rows.splice(to,0,rows.splice(from,1)[0]);changed();render();

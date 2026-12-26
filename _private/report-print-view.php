@@ -44,7 +44,15 @@ if (in_array($view,['evaluation','activity'],true) && !$region && $identity['rol
   </table>
   <p class="report-note">ผลคัดกรองนับตามเดือนที่เริ่มและจังหวัดที่ผู้ใช้ระบุ ผลส่งต่อนับตามเดือนที่ส่งคำขอและจังหวัดของหน่วยบริการในทะเบียน โดยแสดงผลติดตามล่าสุดของคำขอในเดือนนั้น ยอดทั้งสองส่วนมาจากคนละชุดข้อมูล</p>
  <?php elseif ($view==='activity'): ?>
-  <h2>ภาพรวม</h2>
+  <h2>ภาพรวม · <?= esc($activityVersions[$activityEdition]) ?></h2>
+  <?php if ($comparison) require __DIR__.'/activity-comparison.php'; ?>
+  <?php if (!$sampleMode): ?>
+   <table><thead><tr><th>หลังเปิดค้นหา</th><th>เบอร์ไม่ซ้ำ</th><th>รอบ</th><th>คำขอ</th></tr></thead><tbody>
+   <?php foreach (['appointment'=>'ขอนัดตรวจ','callback'=>'ฝากเบอร์ติดต่อกลับ'] as $kind=>$name): ?>
+    <tr><th><?= esc($name) ?></th><?php foreach (['phones','rounds','requests'] as $field): ?><td><?= number_format($activity['requests'][$kind][$field]??0) ?></td><?php endforeach; ?></tr>
+   <?php endforeach; ?>
+   </tbody></table>
+  <?php endif; ?>
   <table><thead><tr><th>ขั้นตอน</th><th>จำนวนครั้ง</th></tr></thead><tbody>
    <?php foreach (['start'=>'เริ่มประเมิน','first'=>'ทำรอบแรกครบ','review_done'=>'ทบทวนแล้ว','directory'=>'เปิดค้นหาสถานบริการ'] as $key=>$label): ?>
     <tr><th scope="row"><?= esc($label) ?></th><td><?= number_format((int)$activity['counts'][$key]) ?></td></tr>

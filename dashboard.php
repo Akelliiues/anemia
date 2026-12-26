@@ -991,7 +991,7 @@ try {
             ?'ทุกเดือน ปี '.((int)substr($activityMonth,0,4)+543):workspaceThaiMonth($activityMonth);
         [$activityWhere,$activityParams] = anemiaProvinceScope($identity,$region);
         if ($sampleMode) require_once __DIR__ . '/_private/demo-data.php';
-        $activity = $sampleMode ? anemiaDemoActivity($db,$demoScope,$activityMonth) : anemiaActivitySummary($db,$activityMonth,$activityWhere,$activityParams);
+        $activity = $sampleMode ? anemiaDemoActivity($db,$demoScope,$activityMonth) : anemiaActivitySummary($db,$activityMonth,$activityWhere,$activityParams,$view==='activity');
     }
     $accessNotice = $sampleMode ? null : ($_SESSION['access_notice'] ?? null);
     if ($view === 'access' && !$sampleMode) unset($_SESSION['access_notice']);
@@ -1247,7 +1247,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v253">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v254">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1477,11 +1477,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    <span class="iconbox"><?= workspaceIcon('chart') ?></span>
    <div><h2>ภาพรวมการประเมิน</h2><p><?= esc($scopeName) ?> · <?= esc($activityPeriodLabel) ?> · <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?></p></div>
   </section>
-  <div class="public-live-metrics staff-data-metrics">
-   <?php foreach (['start'=>'เริ่มประเมิน','first'=>'ทำรอบแรกครบ','review_done'=>'ทบทวนแล้ว','directory'=>'เปิดค้นหาสถานบริการ'] as $key=>$label): ?>
-    <div><span class="iconbox"><?= workspaceIcon($key==='directory'?'province':'chart') ?></span><div><span><?= esc($label) ?></span><strong><?= number_format($activityCounts[$key]) ?></strong></div></div>
-   <?php endforeach; ?>
-  </div>
+  <?php require __DIR__.'/_private/activity-cards.php'; ?>
   <div class="staff-data-charts">
    <section class="card admin-chart-card"><h2>ทำแบบประเมินถึงข้อไหน</h2><p>จำนวนรอบที่ตอบถึงแต่ละข้อ เทียบกับยอดสูงสุดในช่วงที่เลือก</p>
     <?php for ($step=1;$step<=10;$step++): $count=$activityCounts['step_'.$step]; ?>
@@ -1600,13 +1596,13 @@ function workspaceInfo(string $page, ?array $release = null): void
   <p class="notice"><?= esc($identity['role']==='provincial_report'?($provinces[0]['name']??'จังหวัดที่รับผิดชอบ'):($region?zoneLabel($region):'ทุกเขตและผู้ไม่ระบุจังหวัด')) ?> · <?= esc(EVALUATION_AUDIENCES[$evaluationAudience]??'ทุกกลุ่ม') ?> · <?= esc($evaluationMonth ? workspaceThaiMonth($evaluationMonth) : 'ทุกเดือน') ?> · <?= esc($selectedVersion) ?></p>
   <div class="admin-kpis hosted-kpis">
     <section class="card"><span>แบบประเมินที่ส่งแล้ว</span><strong><?= number_format($total) ?></strong></section>
-    <section class="card"><span>ความพึงพอใจเฉลี่ย (เต็ม 5)</span><strong><?= esc($average) ?></strong></section>
-    <section class="card"><span>ส่วนเบี่ยงเบนมาตรฐาน (S.D.)</span><strong><?= isset($evaluation['overall']['sd']) ? number_format((float)$evaluation['overall']['sd'],2) : '—' ?></strong></section>
+    <a class="card domain-link" href="#domain-scores"><span>ความพึงพอใจเฉลี่ย (เต็ม 5)</span><strong><?= esc($average) ?></strong><small>ดูคะแนนรายด้าน ›</small></a>
+    <a class="card domain-link" href="#domain-scores"><span>ส่วนเบี่ยงเบนมาตรฐาน (S.D.)</span><strong><?= isset($evaluation['overall']['sd']) ? number_format((float)$evaluation['overall']['sd'],2) : '—' ?></strong><small>ดูคะแนนรายด้าน ›</small></a>
     <section class="card"><span>ให้คะแนนรวมระดับมากขึ้นไป</span><strong><?= esc($satisfied) ?></strong></section>
   </div>
   <p class="notice">สำหรับตัวชี้วัดความพึงพอใจของงานวิจัย เลือกกลุ่ม “เจ้าหน้าที่” เพื่อดูผลตามประเด็นในร่างโครงการ</p>
   <p class="notice">นับจำนวนแบบประเมินที่ส่ง ผู้ตอบเลือกกลุ่มและจังหวัดเอง คะแนนรายด้านเฉลี่ยจากคะแนนของแต่ละแบบประเมิน โดยเว้นข้อที่เลือกว่ายังไม่ได้ใช้ หากมีคะแนนน้อยกว่า 2 แบบ จะเว้นค่า S.D.</p>
-  <section class="card admin-report"><h2>คะแนนแยกตามด้าน</h2>
+  <section class="card admin-report" id="domain-scores" tabindex="-1"><h2>คะแนนแยกตามด้าน</h2>
    <div class="tablewrap"><table class="admin-table"><thead><tr><th>ด้าน</th><th>แบบประเมินที่ให้คะแนน</th><th>จำนวนข้อที่ให้คะแนน</th><th>เฉลี่ย / 5</th><th>S.D.</th></tr></thead><tbody>
    <?php foreach(EVALUATION_DOMAINS as $key=>$label): $item=$evaluation['domains'][$key]??null; ?>
     <tr><th scope="row"><?= esc($label) ?></th><td><?= (int)($item['respondents']??0) ?></td><td><?= (int)($item['n']??0) ?></td><td><?= $item?number_format((float)$item['average'],2):'—' ?></td><td><?= isset($item['sd']) ? number_format((float)$item['sd'],2) : '—' ?></td></tr>

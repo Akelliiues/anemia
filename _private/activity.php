@@ -6,22 +6,23 @@ const ANEMIA_ACTIVITY_LABELS = [
     'start'=>'เริ่มรอบทดลอง', 'first'=>'ทำแบบประเมินรอบแรกครบ', 'review_open'=>'เปิดคำถามทบทวน',
     'review_done'=>'ตอบคำถามทบทวน', 'review_skip'=>'ข้ามคำถามทบทวน',
     'signal'=>'เห็นคำเตือนตัวอย่าง', 'directory'=>'เปิดค้นหาสถานบริการ',
-    'callback_open'=>'เปิดแบบฟอร์มติดต่อกลับ', 'callback_sent'=>'ส่งคำขอติดต่อกลับจำลอง',
+    'callback_open'=>'เปิดแบบฟอร์มติดต่อกลับ', 'callback_sent'=>'ส่งคำขอติดต่อกลับ',
     'step_1'=>'ตอบถึงเรื่องที่ 1', 'step_2'=>'ตอบถึงเรื่องที่ 2', 'step_3'=>'ตอบถึงเรื่องที่ 3',
     'step_4'=>'ตอบถึงเรื่องที่ 4', 'step_5'=>'ตอบถึงเรื่องที่ 5', 'step_6'=>'ตอบถึงเรื่องที่ 6',
     'step_7'=>'ตอบถึงเรื่องที่ 7', 'step_8'=>'ตอบถึงเรื่องที่ 8', 'step_9'=>'ตอบถึงเรื่องที่ 9', 'step_10'=>'ตอบถึงเรื่องที่ 10',
 ];
 
-function anemiaActivitySummary(PDO $db, string $month, string $scope = '', array $params = []): array
+function anemiaActivitySummary(PDO $db, string $month, string $scope = '', array $params = [], bool $details = false): array
 {
     $annual=str_ends_with($month,'-all');
     $begin = new DateTimeImmutable(($annual?substr($month,0,4).'-01':$month) . '-01', new DateTimeZone('Asia/Bangkok'));
-    $sql = 'SELECT e.event_name,e.outcome,COUNT(*) AS total FROM anemia_draft_activity e';
+    $sql = ' FROM anemia_draft_activity e';
     if ($scope !== '') $sql .= ' JOIN anemia_province p ON p.code=e.province_code';
     $sql .= ' WHERE e.started_on>=? AND e.started_on<?';
     if ($scope !== '') $sql .= ' AND p.' . $scope;
-    $query = $db->prepare($sql . ' GROUP BY e.event_name,e.outcome');
-    $query->execute([anemiaReportStart($db,$begin->format('Y-m-d')),$begin->modify($annual?'+1 year':'+1 month')->format('Y-m-d'),...$params]);
+    $bounds=[anemiaReportStart($db,$begin->format('Y-m-d')),$begin->modify($annual?'+1 year':'+1 month')->format('Y-m-d'),...$params];
+    $query = $db->prepare('SELECT e.event_name,e.outcome,COUNT(*) AS total'.$sql.' GROUP BY e.event_name,e.outcome');
+    $query->execute($bounds);
     $counts = array_fill_keys(array_keys(ANEMIA_ACTIVITY_LABELS),0);
     $outcomes = ['first'=>[], 'review_done'=>[]];
     foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
@@ -30,7 +31,34 @@ function anemiaActivitySummary(PDO $db, string $month, string $scope = '', array
         $counts[$key] += (int)$row['total'];
         if (isset($outcomes[$key]) && $row['outcome'] !== null) $outcomes[$key][$row['outcome']] = (int)$row['total'];
     }
-    return ['counts'=>$counts, 'outcomes'=>$outcomes];
+    $summary=['counts'=>$counts, 'outcomes'=>$outcomes];
+    if (!$details || !$counts['start']) return $summary;
+
+    // The same period and province restrictions apply to every breakdown.
+    $period=$annual?'SUBSTR(e.started_on,1,7)':'e.started_on';
+    $query=$db->prepare("SELECT $period AS bucket,e.province_code,COUNT(*) AS total,
+        COUNT(d.round_id) AS searched,COUNT(c.round_id) AS callbacks
+        FROM (SELECT e.round_id,e.started_on,e.province_code".$sql." AND e.event_name='start') e
+        LEFT JOIN anemia_draft_activity d ON d.round_id=e.round_id AND d.event_name='directory'
+        LEFT JOIN anemia_draft_activity c ON c.round_id=d.round_id AND c.event_name='callback_sent'
+        GROUP BY $period,e.province_code ORDER BY bucket");
+    $query->execute($bounds);
+    while ($row=$query->fetch(PDO::FETCH_ASSOC)) {
+        foreach (['period'=>$row['bucket'],'province'=>$row['province_code']??''] as $group=>$index) {
+            foreach (['total','searched','callbacks'] as $field) {
+                $summary[$group][$index][$field]=($summary[$group][$index][$field]??0)+(int)$row[$field];
+            }
+        }
+    }
+    if ($counts['review_done']) {
+        $query=$db->prepare("SELECT f.outcome AS before_level,r.outcome AS after_level,COUNT(*) AS total
+            FROM (SELECT e.round_id,e.outcome".$sql." AND e.event_name='review_done') r
+            JOIN anemia_draft_activity f ON f.round_id=r.round_id AND f.event_name='first'
+            GROUP BY f.outcome,r.outcome");
+        $query->execute($bounds);
+        foreach ($query as $row) $summary['pairs'][$row['before_level']][$row['after_level']]=(int)$row['total'];
+    }
+    return $summary;
 }
 
 function anemiaActivityInput(mixed $input): ?array

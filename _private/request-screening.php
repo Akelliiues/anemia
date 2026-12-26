@@ -17,6 +17,15 @@ function requestScreeningSnapshot(array $data): ?array
     return ['version'=>1, 'score'=>$score];
 }
 
+function requestScreeningRisk(int $score): array
+{
+    return match (true) {
+        $score >= 14 => ['level'=>'high', 'label'=>'สูง'],
+        $score >= 10 => ['level'=>'medium', 'label'=>'ปานกลาง'],
+        default => ['level'=>'low', 'label'=>'ต่ำ'],
+    };
+}
+
 function requestScreeningDetails(array $row): array
 {
     if ((int)($row['screening_version'] ?? 0) !== 1) {
@@ -26,7 +35,7 @@ function requestScreeningDetails(array $row): array
     $summary = 'ข้อมูลคัดกรองไม่ครบ · ยังสรุปคะแนนรวมและระดับความเสี่ยงไม่ได้';
     if ($score !== null) {
         $score = (int)$score;
-        $risk = $score >= 14 ? 'สูง' : ($score >= 10 ? 'ปานกลาง' : 'ต่ำ');
+        $risk = requestScreeningRisk($score)['label'];
         $summary = "ผลคัดกรองเบื้องต้น · คะแนนรวม $score คะแนน · ความเสี่ยง$risk";
     }
     return [

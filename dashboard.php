@@ -32,6 +32,20 @@ define('ANEMIA_STAFF_BOOT', true);
 const STAFF_AVATAR_ICONS=['person'=>'บุคคล','leaf'=>'ใบไม้','star'=>'ดาว','flower'=>'ดอกไม้','sun'=>'ดวงอาทิตย์'];
 require __DIR__ . '/_private/request-states.php';
 require_once __DIR__ . '/_private/request-screening.php';
+function queueScreeningBadge(array $row): string
+{
+    if ((int)($row['screening_version'] ?? 0) !== 1) {
+        return '<b class="queue-screening">ไม่มีผลแนบ</b>';
+    }
+    if (!isset($row['screening_score'])) {
+        return '<b class="queue-screening">ข้อมูลไม่ครบ</b>';
+    }
+    $score = (int)$row['screening_score'];
+    $risk = requestScreeningRisk($score);
+    return sprintf('<b class="queue-screening" data-risk="%s">%d คะแนน · เสี่ยง%s</b>',
+        esc($risk['level']), $score, esc($risk['label']));
+}
+
 function esc(string $value): string { return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function zoneLabel(int $region): string
 {
@@ -877,7 +891,7 @@ try {
                 $listParams[]=$queueKind;
             }
         }
-        $queue=$db->prepare("SELECT receipt,facility,request_kind,contact_name,phone,preferred_date,submitted_at,state,appointment_slot,$overdue AS overdue FROM $contactTable q WHERE $queueScope".$queueCondition.' ORDER BY submitted_at DESC,receipt DESC LIMIT '.$queueLimit);
+        $queue=$db->prepare("SELECT receipt,facility,request_kind,contact_name,phone,preferred_date,submitted_at,state,appointment_slot,screening_version,screening_score,$overdue AS overdue FROM $contactTable q WHERE $queueScope".$queueCondition.' ORDER BY submitted_at DESC,receipt DESC LIMIT '.$queueLimit);
         $queue->execute($listParams);
         $contactQueue=$queue->fetchAll(PDO::FETCH_ASSOC);
         $queueNext=count($contactQueue)>$pageSize;
@@ -1212,7 +1226,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v251">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v252">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -2029,15 +2043,18 @@ function workspaceInfo(string $page, ?array $release = null): void
   <?php if ($mobileQueue): ?>
   <div class="staff-queue-list">
    <?php foreach ($contactQueue as $item): ?>
-   <button type="button" class="action queue-timeline-trigger staff-queue-item" data-queue-timeline="<?= esc($item['receipt']) ?>" <?= $focusReceipt!==''?'data-queue-open':'' ?> aria-haspopup="dialog"><strong><?= esc($item['receipt']) ?></strong><small><?= $item['request_kind']==='appointment'?'ขอนัดเข้าตรวจ':'ขอให้ติดต่อกลับ' ?><?= $queueTab==='today'&&$item['appointment_slot']?' · '.esc(ANEMIA_APPOINTMENT_SLOTS[$item['appointment_slot']] ?? ''):'' ?></small><span><?= esc(ANEMIA_REQUEST_STATES[$item['state']] ?? 'ดูสถานะ') ?></span></button>
+   <button type="button" class="action queue-timeline-trigger staff-queue-item" data-queue-timeline="<?= esc($item['receipt']) ?>" <?= $focusReceipt!==''?'data-queue-open':'' ?> aria-haspopup="dialog"><strong><?= esc($item['receipt']) ?></strong><small><?= $item['request_kind']==='appointment'?'ขอนัดเข้าตรวจ':'ขอให้ติดต่อกลับ' ?><?= $queueTab==='today'&&$item['appointment_slot']?' · '.esc(ANEMIA_APPOINTMENT_SLOTS[$item['appointment_slot']] ?? ''):'' ?></small><span><?= esc(ANEMIA_REQUEST_STATES[$item['state']] ?? 'ดูสถานะ') ?></span>
+    <?= queueScreeningBadge($item) ?>
+   </button>
    <?php endforeach; ?>
   </div>
   <?php else: ?>
-  <div class="tablewrap"><table class="admin-table contact-queue-table"><thead><tr><th>เลขคำขอ / เวลาส่ง</th><th>หน่วยบริการ / ความประสงค์</th><th>ข้อมูลติดต่อ</th><th>สถานะ</th></tr></thead><tbody>
+  <div class="tablewrap"><table class="admin-table contact-queue-table"><thead><tr><th>เลขคำขอ / เวลาส่ง</th><th>หน่วยบริการ / ความประสงค์</th><th>ข้อมูลติดต่อ</th><th class="queue-risk-cell">คะแนนรวม / ความเสี่ยง</th><th>สถานะ</th></tr></thead><tbody>
   <?php foreach ($contactQueue as $item): ?><tr class="queue-clickable-row">
    <th scope="row"><?= esc($item['receipt']) ?><br><small><time datetime="<?= esc(str_replace(' ','T',$item['submitted_at']).'+07:00') ?>" title="<?= esc('ส่งเวลา '.substr($item['submitted_at'],11,5).' น.') ?>"><?= esc(workspaceThaiShortDate($item['submitted_at'])) ?></time></small></th>
    <td><?= esc($item['facility']) ?><br><small><?= $item['request_kind']==='appointment'?'ขอนัดเข้าตรวจ':'ให้ติดต่อกลับ' ?><?= $item['preferred_date']?' · '.esc(workspaceThaiShortDate($item['preferred_date'])):'' ?></small></td>
    <td><?= esc($item['contact_name']) ?><br><a href="tel:<?= esc($item['phone']) ?>"><?= esc($item['phone']) ?></a></td>
+   <td class="queue-risk-cell"><?= queueScreeningBadge($item) ?></td>
    <td><button type="button" class="action queue-timeline-trigger" data-queue-timeline="<?= esc($item['receipt']) ?>" <?= $focusReceipt!==''?'data-queue-open':'' ?> aria-haspopup="dialog"><?= workspaceIcon('history') ?><span><?= $item['overdue']?'เลยวันนัด · รอตรวจสอบ':esc(ANEMIA_REQUEST_STATES[$item['state']] ?? 'ดูสถานะ') ?></span><?= workspaceIcon('next') ?></button></td>
   </tr><?php endforeach; ?></tbody></table></div>
   <?php endif; ?>

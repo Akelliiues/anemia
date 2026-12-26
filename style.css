@@ -1704,6 +1704,17 @@ button.workspace-identity:is(:hover,:focus-visible) {background:#ffffff24;}
 
 .contact-queue-table th,.contact-queue-table td {padding:.48rem .6rem;white-space:nowrap;vertical-align:middle;}
 .contact-queue-table small {white-space:nowrap;}
+.contact-queue-table .queue-risk-cell {text-align:center;}
+.contact-queue-table td:nth-child(2) {white-space:normal;min-width:10rem;}
+.queue-screening {
+ display:inline-block;padding:.2rem .65rem;border-radius:999px;
+ font-size:.84rem;line-height:1.5;font-weight:700;font-variant-numeric:tabular-nums;
+ white-space:nowrap;background:#ebeaf1;color:#50576b;
+}
+.queue-screening[data-risk="low"] {background:#def5e9;color:#106344;}
+.queue-screening[data-risk="medium"] {background:#fff0ce;color:#854400;}
+.queue-screening[data-risk="high"] {background:#b42336;color:white;}
+.staff-queue-item .queue-screening {grid-column:1/-1;margin-top:.15rem;}
 .contact-queue-state {display:flex;align-items:center;flex-wrap:nowrap;gap:.35rem;white-space:nowrap;}
 .contact-queue-state select {width:auto;min-width:8rem;min-height:38px;margin:0;padding:.3rem .5rem;}
 .contact-queue-state button {min-height:38px;padding:.3rem .55rem;white-space:nowrap;flex:none;}

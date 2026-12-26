@@ -37,12 +37,28 @@ const box=name=>`<span class="iconbox">${icon(name)}</span>`;
 const main=document.querySelector('#main');
 const previewParams=new URLSearchParams(location.search);
 const previewSlot=window.parent!==window?previewParams.get('preview_voice'):null;
+const formPreview=window.parent!==window && previewParams.has('screeningPreview');
+const screeningConfig=formPreview?window.parent.screeningPreview:window.screeningConfig;
+const screeningVersion=screeningConfig?.version??1;
+const stockQuestions=questions.slice();
+if(screeningConfig?.questions)questions.splice(0,questions.length,...screeningConfig.questions.filter(q=>q.enabled));
+questions.forEach((q,i)=>{
+ q.id??='q'+i;
+ q.exclusive??=q.id==='q3'?[4,5]:[];
+ q.stock=stockQuestions.findIndex((item,index)=>q.id==='q'+index && item.prompt===q.prompt && JSON.stringify(item.options)===JSON.stringify(q.options));
+});
+function questionVisible(q){
+ if(!q.when)return true;
+ const i=questions.findIndex(other=>other.id===q.when.id);
+ if(i<0||!questionVisible(questions[i]))return false;
+ return [answers[i]].flat().includes(q.when.answer);
+}
 const levels={unknown:['คุณดูคำแนะนำต่อได้เลย','บางเรื่องยังไม่แน่ใจ จึงยังสรุประดับความเสี่ยงไม่ได้ หากนึกออก ค่อยเติมเฉพาะส่วนนั้นได้','book'],low:['คำตอบของคุณบ่งชี้ว่าความเสี่ยงโลหิตจางน้อย','มื้อต่อไปลองเพิ่มผัก และเลือกอาหารที่มีธาตุเหล็ก เช่น เนื้อไม่ติดมันหรือถั่ว หากมีอาการหรือยังเป็นกังวล ปรึกษาหน่วยบริการได้เลย','check'],medium:['ลองทบทวนคำตอบอีกนิดนะคะ','มีบางคำตอบที่ควรดูเพิ่ม ลองตอบอีกมุมได้ หรือเลือกปรึกษาหน่วยบริการเรื่องตรวจเลือดได้เลย','book'],high:['ตรวจเลือดเพื่อให้รู้ชัดขึ้นนะคะ','จากคำตอบของคุณ เราแนะนำให้ตรวจเลือดเพิ่มเติม คุณเลือกสถานที่ตรวจหรือขอให้เจ้าหน้าที่ติดต่อกลับได้ตามที่สะดวก','hospital']};
 let answers=[],originalAnswers=[],bodyMeasurements=null,reviewingMissing=false,step=0,level='low',request=null,requestKind=null,requestReceipt=null,stage=0,lessonProgress=0;
 let reviewed=false, reviewIndex=null;
 let activityRound=null, activityQueue=Promise.resolve();
 function logActivity(event,outcome=null){
- if(!activityRound)return;
+ if(formPreview||!activityRound)return;
  if(event==='directory')activityRound={...activityRound,searched:true};
  const body=JSON.stringify({...activityRound,event,outcome});
  activityQueue=activityQueue.then(()=>fetch('activity.php',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',keepalive:true,body})).catch(()=>{});
@@ -51,7 +67,7 @@ function startActivity(){
  activityRound=null;
  if(!globalThis.crypto?.getRandomValues||!['http:','https:'].includes(location.protocol))return;
  const bytes=crypto.getRandomValues(new Uint8Array(16));
- activityRound={id:Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join(''),province:null};
+ activityRound={formVersion:screeningVersion,id:Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join(''),province:null};
  logActivity('start');
 }
 const stageNames=['รอรับเรื่อง','รับเรื่องแล้ว','ยืนยันการตรวจแล้ว'];
@@ -227,7 +243,7 @@ function publicFeatures(){
 }
 function project(){
  set(panel(`${backRow()}${pageHeading('history','เกี่ยวกับโครงการ','ประเมินภาวะโลหิตจางด้วยตนเอง เรียนรู้ และติดตามการเข้ารับบริการ')}
- <div class="grid project-grid"><section class="card">${box('check')}<h2>แบบประเมินและคำแนะนำ</h2><p>แบบประเมินฉบับร่าง 10 ข้อสำหรับหญิงอายุ 15–49 ปี ใช้เป็นต้นทางของคำถามและหน้าผลในเดโม่</p>${button('ลองประเมิน','start','check')}</section>
+ <div class="grid project-grid"><section class="card">${box('check')}<h2>แบบประเมินและคำแนะนำ</h2><p>แบบประเมิน V${screeningVersion} สำหรับหญิงอายุ 15–49 ปี มีคำถามคัดกรองสูงสุด ${questions.length} ข้อ และคำถามพื้นที่</p>${button('ลองประเมิน','start','check')}</section>
  <section class="card">${box('book')}<h2>พิชิตโลหิตจาง 12 สัปดาห์</h2><p>แนวทางเรียนรู้ ติดตาม และวัดผลก่อน–หลัง จากเอกสาร Connected Anemia Pipeline</p>${button('เปิดคลังความรู้','learn','book')}</section>
  <section class="card">${box('chart')}<h2>การติดตามและรายงาน</h2><p>ร่างตัวชี้วัดครอบคลุมผลประเมิน การเข้าโปรแกรม การส่งต่อ การตรวจ และความรู้ก่อน–หลัง</p>${button('ดูข้อมูลภาพรวม','open-data','chart')}</section></div>
  <p class="notice">ข้อมูลและเกณฑ์ในหน้าสาธิตใช้แสดงรูปแบบการทำงานของโครงการ</p>`,true));
@@ -261,16 +277,17 @@ function optionCard(option,index,selected,symbol,hint,attribute){
 }
 function question(preserveScroll=false){
  const {topic,symbol,cue,prompt,options,multi,measurements}=questions[step];
- const displayStep=step+1+(step>=3?1:0);
- const displayTotal=questions.length+1;
+ const displayStep=questions.slice(0,step+1).filter(questionVisible).length+(step>=3?1:0);
+ const displayTotal=questions.filter(questionVisible).length+1;
  const selected=multi?(answers[step]??[]):[answers[step]];
  const progressLabel=step===0?'เริ่มกันเลย':step===questions.length-1?'เรื่องสุดท้ายแล้ว':step>=7?'ใกล้ดูผลแล้ว':'ค่อย ๆ ตอบทีละเรื่อง';
  set(panel(`${backRow()}<div class="question-top"><span class="progress-caption">${progressLabel}</span></div>
  <div class="question-progress" role="progressbar" aria-label="ความคืบหน้าการประเมิน" aria-valuemin="0" aria-valuemax="${displayTotal}" aria-valuenow="${displayStep}"><span style="width:${displayStep/displayTotal*100}%"></span></div>
  <div class="question-scene scene-${symbol}"><div class="topic-copy"><span class="question-topic">${icon(symbol)} ${topic}</span><h1 class="title">${prompt}</h1><p>${cue}</p></div><span class="topic-art">${illustration(symbol)}</span></div>
- ${measurements?measurementFields():`<div class="question-options">${options.map((option,i)=>optionCard(option,i,selected.includes(i),optionSymbols[step]?.[i]??(i===options.length-1?'?':symbol),optionHints[step]?.[i],'data-answer')).join('')}</div>`}
+ ${measurements?measurementFields():`<div class="question-options">${options.map((option,i)=>optionCard(option,i,selected.includes(i),optionSymbols[questions[step].stock]?.[i]??(i===options.length-1?'?':symbol),optionHints[questions[step].stock]?.[i],'data-answer')).join('')}</div>`}
  ${multi?`<button class="action primary" data-go="next-multi" ${selected.length?'':'disabled'}>ไปต่อ ${icon('next')}</button>`:''}
- <aside class="answer-note">${icon('book')} <span>${multi?'เลือกได้หลายอาการ ถ้าจำไม่ได้ เลือกข้อนั้นได้เลย':'ตอบตามที่จำได้ ถ้าไม่แน่ใจใช้ตัวเลือกที่มีได้'}</span></aside>`),`question:${step}:${reviewingMissing}`,preserveScroll);
+ ${questions[step].required===false?button('ข้ามข้อนี้','skip-optional','next'):''}
+ <aside class="answer-note">${icon('book')} <span>${multi?'เลือกได้หลายคำตอบ':'ตอบตามที่จำได้ ถ้าไม่แน่ใจใช้ตัวเลือกที่มีได้'}</span></aside>`),`question:${step}:${reviewingMissing}`,preserveScroll);
 }
 function assessmentArea(){
  const provinces=[...nationalProvinces].sort((a,b)=>a[1].localeCompare(b[1],'th'));
@@ -295,8 +312,7 @@ document.addEventListener('submit',event=>{
   activityRound={...activityRound,province,match};
   logActivity('area',match);
  }
- step=3;
- question();
+ continueAssessment(3);
 });
 function measurementFields(){
  return `<form id="measurements" class="measurements" novalidate>
@@ -330,13 +346,14 @@ const nextSteps={
 };
 const assessmentBands=[
  {risk:'low',label:'ต่ำ',minimum:0},
- {risk:'medium',label:'ปานกลาง',minimum:10},
- {risk:'high',label:'สูง',minimum:14}
+ {risk:'medium',label:'ปานกลาง',minimum:screeningConfig?.medium??10},
+ {risk:'high',label:'สูง',minimum:screeningConfig?.high??14}
 ];
 function assessmentResult(){
  if(missingAnswerIndex()!==-1)return {total:null,risk:'unknown'};
  let total=0;
  questions.forEach((question,index)=>{
+  if(!questionVisible(question)||answers[index]==null)return;
   const selected=question.multi?answers[index]:[answers[index]];
   for(const item of selected)total+=question.points[item];
  });
@@ -355,17 +372,18 @@ function assessmentScoreCard(result=originalAnswers.length?assessmentResult():nu
  return `<section class="assessment-score-card" aria-label="คะแนนคัดกรองเบื้องต้น">
   <div class="assessment-score-head"><strong>คะแนนรวม ${total===null?'ยังคำนวณไม่ได้':total+' คะแนน'}</strong>
    <span>ความเสี่ยง${current?current.label:'ยังสรุปไม่ได้'}</span></div>
-  <div class="assessment-score-criteria"><b>เกณฑ์คะแนนฉบับทดลอง</b>${criteria}</div>
+  <div class="assessment-score-criteria"><b>เกณฑ์คะแนน V${screeningVersion}</b>${criteria}</div>
  </section>`;
 }
 function result(showWarning=false){
  const scoreCard=assessmentScoreCard();
  const flagged=['medium','high'].includes(level);
  const needsReview=flagged&&!reviewed;
- const [title,message,symbol]=levels[level];
+ const [title,defaultMessage,symbol]=levels[level];
+ const message=screeningConfig?.messages?.[level]||defaultMessage;
  const next=level==='medium'&&needsReview?{title:'ลองตอบอีกมุม',description:'ทบทวนคำตอบที่มีผลต่อการคัดกรอง',route:'review-risk',symbol:'refresh'}:nextSteps[level];
  const hasMissing=missingAnswerIndex()!==-1;
- const reviewAction=hasMissing?button('เติมเฉพาะเรื่องที่ไม่แน่ใจ','review-missing','refresh'):button('ทบทวนคำตอบเรื่องรอบเดือน','review','refresh');
+ const reviewAction=hasMissing?button('เติมเฉพาะเรื่องที่ไม่แน่ใจ','review-missing','refresh'):button('ทบทวนคำตอบ','review-risk','refresh');
  set(panel(`<div class="result-view">${backRow()}
  <section class="result-summary status ${level}"><div class="result-copy"><span class="small">${level==='unknown'?'ขอบคุณที่ตอบเท่าที่จำได้':'ผลคัดกรองเบื้องต้น · ฉบับทดลอง'}</span><h1 class="title">${title}</h1><p>${message}</p></div><div class="result-art" aria-hidden="true"><span class="result-orbit orbit-wide"></span><span class="result-orbit orbit-inner"></span><span class="result-emblem">${illustration(level==='high'?'history':level==='low'?'pulse':'calendar')}</span><span class="result-satellite">${icon(symbol)}</span><span class="result-glint">✦</span></div></section>
  ${scoreCard}
@@ -389,16 +407,22 @@ function result(showWarning=false){
 const reviewCues={0:'นึกถึงอายุในวันเกิดล่าสุด',1:'นึกถึงตัวเลขจากครั้งล่าสุดที่ชั่งและวัด',2:'นึกถึงสิ่งที่เจ้าหน้าที่เคยบอกหลังตรวจสุขภาพ',3:'นึกถึงวันที่เรียน ทำงาน หรือเดินทางในเดือนที่ผ่านมา',4:'นึกถึงวันที่ออกมากที่สุดในรอบล่าสุด นับเฉพาะครั้งที่เปลี่ยนเพราะชุ่มเต็มแผ่น',5:'ลองนับจากวันแรกที่มีเลือดถึงวันสุดท้ายของรอบล่าสุด',6:'ลองไล่นึกถึงมื้อตั้งแต่ตื่นจนเข้านอนในวันทั่วไป',7:'ลองไล่นึกถึงเมนูที่กินใน 7 วันที่ผ่านมา',8:'ลองนึกถึงวันที่กินฝรั่ง ส้ม หรือผลไม้วิตามินซีสูงใน 7 วันที่ผ่านมา',9:'ลองนึกถึงมื้อที่ดื่มชาหรือกาแฟใกล้มื้ออาหารใน 7 วันที่ผ่านมา'};
 function riskReview(){
  logActivity('review_open');
- const scoreFor=(q,i)=>q.multi?(answers[i]??[]).reduce((total,a)=>total+(q.points[a]??0),0):q.points[answers[i]]??0;
- reviewIndex=[3,4,5,2,1,7,8,9,6,0].sort((a,b)=>scoreFor(questions[b],b)-scoreFor(questions[a],a))[0];
+ const scoreFor=(q,i)=>!questionVisible(q)?0:q.multi?(answers[i]??[]).reduce((total,a)=>total+(q.points[a]??0),0):q.points[answers[i]]??0;
+ const priority=['q3','q4','q5','q2','q1','q7','q8','q9','q6','q0'];
+ reviewIndex=questions.map((q,i)=>i).sort((a,b)=>(priority.indexOf(questions[a].id)+1||100)-(priority.indexOf(questions[b].id)+1||100)).sort((a,b)=>scoreFor(questions[b],b)-scoreFor(questions[a],a))[0];
  if(!scoreFor(questions[reviewIndex],reviewIndex))reviewIndex=-1;
- if(reviewIndex<0){reviewed=true;result();return;}
+ if(reviewIndex<0)reviewIndex=questions.findIndex(q=>q.id==='q4'&&questionVisible(q));
+ if(reviewIndex<0)reviewIndex=0;
  const q=questions[reviewIndex];
+ if(q.id==='q0'){step=reviewIndex;reviewingMissing=true;reviewed=true;question();return;}
  const choices=q.measurements?'':q.options.map((label,i)=>q.multi?`<label class="card"><input type="checkbox" name="review-symptom" value="${i}"> ${label}</label>`:`<button class="choice" data-risk-answer="${i}">${icon('next')}${label}</button>`).join('');
- set(panel(`${backRow()}${pageHeading(q.symbol,'ลองนึกอีกครั้ง',reviewCues[reviewIndex])}<p>${reviewIndex===4?'ในวันนั้น ถ้านับเฉพาะแผ่นที่ชุ่มเต็ม คุณเปลี่ยนเกิน 5 ครั้งไหม?':reviewIndex===3?'ในช่วง 1 เดือนที่ผ่านมา เคยรู้สึกแบบไหนระหว่างทำกิจวัตรบ้าง?':q.prompt}</p>${q.measurements?'<label>น้ำหนัก (กก.) <input type="number" id="review-weight" min="1" max="500"></label><label>ส่วนสูง (ซม.) <input type="number" id="review-height" min="50" max="250"></label>':choices}<p id="review-message" role="status"></p><div class="actions">${q.multi||q.measurements?button('ดูผลหลังทบทวน','review-confirm','check',true):''}${button('ยังไม่แน่ใจ · กลับไปดูผล','review-unsure','arrow')}</div>`));
+ set(panel(`${backRow()}${pageHeading(q.symbol,'ลองนึกอีกครั้ง',reviewCues[q.stock]??q.cue)}<p>${q.stock===4?'ในวันนั้น ถ้านับเฉพาะแผ่นที่ชุ่มเต็ม คุณเปลี่ยนเกิน 5 ครั้งไหม?':q.stock===3?'ในช่วง 1 เดือนที่ผ่านมา เคยรู้สึกแบบไหนระหว่างทำกิจวัตรบ้าง?':q.prompt}</p>${q.measurements?'<label>น้ำหนัก (กก.) <input type="number" id="review-weight" min="1" max="500"></label><label>ส่วนสูง (ซม.) <input type="number" id="review-height" min="50" max="250"></label>':choices}<p id="review-message" role="status"></p><div class="actions">${q.multi||q.measurements?button('ดูผลหลังทบทวน','review-confirm','check',true):''}${button('ยังไม่แน่ใจ · กลับไปดูผล','review-unsure','arrow')}</div>`));
 }
 function finishRiskReview(answer){
- if(answer!==undefined)answers[reviewIndex]=answer;
+ if(answer!==undefined){
+  answers[reviewIndex]=answer;
+  questions.forEach((q,i)=>{if(!questionVisible(q))delete answers[i];});
+ }
  reviewed=true;
  classify();
  logActivity(answer===undefined?'review_skip':'review_done',answer===undefined?null:level);
@@ -450,7 +474,6 @@ function restart(){
  set(panel(`${backRow()}<h1 class="title">เริ่มประเมินใหม่ทั้งชุด?</h1><p>คุณจะกลับไปตอบตั้งแต่เรื่องแรก ผลและคำขอจำลองของรอบนี้จะถูกล้างจากหน้าจอเดโม่</p>
  <div class="actions">${button('เริ่มประเมินใหม่','start','refresh',true)}${button('กลับไปดูผลเดิม','result','arrow')}</div>`));
 }
-function review(){set(panel(`${backRow()}<h1 class="title">ทบทวนคำตอบ</h1><p>ลองนึกถึงวันที่เปลี่ยนผ้าอนามัยบ่อยที่สุดในรอบล่าสุด</p><h2 class="title">ถ้านับเฉพาะครั้งที่เปลี่ยนเพราะชุ่มเต็มแผ่น วันนั้นเปลี่ยนเกิน 5 ครั้งไหม?</h2>${questions[4].options.map((option,i)=>`<button class="choice" aria-pressed="${answers[4]===i}" data-review="${i}">${icon('next')}${option}</button>`).join('')}`));}
 let knowledgeCategory='',knowledgeQuery='';
 const knowledgeIllustrations={
  basics:[0,0],signals:[1,0],cycle:[2,0],urgent:[3,0],
@@ -915,7 +938,7 @@ async function submitFacilityRequest(form){
  const payload=verifying?{action:'confirm',token:form.dataset.token,code:form.querySelector('#request-otp-code').value}:{
   action:'start',facility:Number(form.dataset.facilityIndex),kind:form.dataset.kind,
   assessmentRound:activityRound?.searched?activityRound.id:null,
-  ...(form.dataset.screeningScore!==undefined?{screening:{version:1,score:form.dataset.screeningScore===''?null:Number(form.dataset.screeningScore)}}:{}),
+  ...(form.dataset.screeningScore!==undefined?{screening:{version:screeningVersion,score:form.dataset.screeningScore===''?null:Number(form.dataset.screeningScore)}}:{}),
   ...(!bookingTrial?{prefix:form.querySelector('#request-prefix').value,firstName:form.querySelector('#request-first-name').value,
   lastName:form.querySelector('#request-last-name').value,phone:requestPhoneDigits(form.querySelector('#request-phone').value)}:{}),
   date:form.querySelector('#request-date')?.value??'',consent:form.querySelector('#request-consent').checked
@@ -1171,6 +1194,7 @@ function openRequestFromHash(){
 function missingAnswerIndex(){
  return questions.findIndex((question,index)=>{
   const answer=answers[index];
+  if(!questionVisible(question)||(question.required===false&&answer==null))return false;
   return question.multi?!answer?.length||answer.some(item=>question.points[item]==null):question.points[answer]==null;
  });
 }
@@ -1189,20 +1213,24 @@ function nextQuestion(){
  if(reviewingMissing){reviewingMissing=false;classify();return;}
  logActivity('step_'+(step+1));
  if(step===2){assessmentArea();return;}
- if(step<questions.length-1){step++;question();return;}
+ continueAssessment(step+1);
+}
+function continueAssessment(index){
+ while(index<questions.length&&!questionVisible(questions[index])){delete answers[index];index++;}
+ if(index<questions.length){step=index;question();return;}
  originalAnswers=structuredClone(answers);
  classify();
  logActivity('first',level);
 }
 function answerQuestion(index){
- if(step===0&&index===3){
+ if(questions[step].id==='q0'&&index===3){
   set(panel(`${backRow()}<h1 class="title">แบบประเมินนี้สำหรับอายุ 15–49 ปี</h1><p>คุณยังเปิดอ่านข้อมูลเกี่ยวกับภาวะโลหิตจางได้</p>${button('เรียนรู้เรื่องโลหิตจาง','learn','book',true)}`));
   return;
  }
  if(!questions[step].multi){answers[step]=index;nextQuestion();return;}
  const previous=answers[step]??[];
  if(previous.includes(index))answers[step]=previous.filter(item=>item!==index);
- else answers[step]=index>=4?[index]:[...previous.filter(item=>item<4),index];
+ else answers[step]=questions[step].exclusive.includes(index)?[index]:[...previous.filter(item=>!questions[step].exclusive.includes(item)),index];
  question(true);
  main.querySelector(`[data-answer="${index}"]`)?.focus({preventScroll:true});
 }
@@ -1446,7 +1474,7 @@ document.addEventListener('change',event=>{
  else return;
  updatePublicSample('#'+id);
 });
-function exportData(){const rows=['assessment_id,version,first_answers,confirmed_answers,displayed_result,request_status'];if(originalAnswers.length)rows.push(`DEMO-001,demo-v1,${originalAnswers.map(value=>Array.isArray(value)?value.join('+'):value).join('|')},${answers.map(value=>Array.isArray(value)?value.join('+'):value).join('|')},${level},${request?stageNames[stage]:''}`);const link=document.createElement('a');const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\n')],{type:'text/csv;charset=utf-8'}));link.href=url;link.download='anemia-demo.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function exportData(){const rows=['assessment_id,version,first_answers,confirmed_answers,displayed_result,request_status'];if(originalAnswers.length)rows.push(`DEMO-001,V${screeningVersion},${originalAnswers.map(value=>Array.isArray(value)?value.join('+'):value).join('|')},${answers.map(value=>Array.isArray(value)?value.join('+'):value).join('|')},${level},${request?stageNames[stage]:''}`);const link=document.createElement('a');const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\n')],{type:'text/csv;charset=utf-8'}));link.href=url;link.download='anemia-demo.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 document.addEventListener('pointerdown',event=>{
  if(!event.target.closest('.team-tip'))main.querySelectorAll('.team-tip button[aria-expanded=true]').forEach(button=>button.setAttribute('aria-expanded','false'));
@@ -1484,7 +1512,6 @@ document.addEventListener('click',event=>{
  }
  if(el.dataset.answer!==undefined){answerQuestion(Number(el.dataset.answer));return;}
  if(el.dataset.riskAnswer!==undefined){finishRiskReview(Number(el.dataset.riskAnswer));return;}
- if(el.dataset.review!==undefined){answers[4]=Number(el.dataset.review);classify();return;}
  if(el.dataset.article){openArticle(el.dataset.article);return;}
  if(el.dataset.category!==undefined){
   knowledgeCategory=['',...new Set(knowledge.map(article=>article[1]))][Number(el.dataset.category)];
@@ -1523,15 +1550,16 @@ document.addEventListener('click',event=>{
    finishRiskReview(weight/(height/100)**2<18.5?0:1);
   }else{
    const selected=[...document.querySelectorAll('[name=review-symptom]:checked')].map(input=>Number(input.value));
-   if(!selected.length||(selected.length>1&&selected.some(i=>i>=4))){message.textContent='เลือกอาการ หรือเลือกไม่มีอาการหรือจำไม่ได้เพียงอย่างเดียว';break;}
+   if(!selected.length||(selected.length>1&&selected.some(i=>questions[reviewIndex].exclusive.includes(i)))){message.textContent='ตรวจคำตอบที่ต้องเลือกเพียงข้อเดียว';break;}
    finishRiskReview(selected);
   }
   break;
  }
- case 'assessment':if(!activityRound)startActivity();reviewed=false;reviewIndex=null;answers=[];originalAnswers=[];bodyMeasurements=null;reviewingMissing=false;request=null;requestKind=null;requestReceipt=null;requestFacilityId=null;stage=0;step=0;question();break;
+ case 'assessment':if(!screeningConfig&&location.protocol!=='file:'){set(panel('โหลดแบบประเมินไม่ได้ กรุณาเปิดหน้าใหม่'));break;}if(!activityRound)startActivity();reviewed=false;reviewIndex=null;answers=[];originalAnswers=[];bodyMeasurements=null;reviewingMissing=false;request=null;requestKind=null;requestReceipt=null;requestFacilityId=null;stage=0;step=0;question();break;
+ case 'skip-optional':if(questions[step].required===false){delete answers[step];nextQuestion();}break;
  case 'skip-measurements':bodyMeasurements=null;answerQuestion(2);break;
  case 'next-multi':if(questions[step].multi&&answers[step]?.length)nextQuestion();break;
- case 'result':reviewingMissing=false;originalAnswers.length?result():home();break;case 'restart':restart();break;case 'review':review();break;case 'review-missing':reviewMissing();break;
+ case 'result':reviewingMissing=false;originalAnswers.length?result():home();break;case 'restart':restart();break;case 'review':riskReview();break;case 'review-missing':reviewMissing();break;
  case 'learn':learn();break;case 'lesson':lesson();break;
  case 'correct':completeTeamLesson();break;
  case 'team-challenge':showTeamChallenge();break;
@@ -1553,7 +1581,19 @@ document.addEventListener('click',event=>{
  case 'open-data':openData();break;case 'reload-public-activity':loadPublicActivity(document.querySelector('#public-activity'));break;case 'public-clear-region':selectPublicRegion(null);break;case 'export-public':exportPublic();break;case 'track':track();break;case 'save-request-receipt':saveRequestReceipt();break;case 'refresh-request-status':loadRequestState(document.querySelector('#request-status-dialog'),true);break;case 'staff-entry':if(window.location?.protocol==='http:'||window.location?.protocol==='https:'){window.location.assign('login');}else staff();break;case 'staff':staff();break;case 'admin-clear-region':if(adminScope()?.key==='central'){adminRegion='';staff();document.querySelector('#admin-region')?.focus();}break;case 'admin-reports':if(canReport(adminScope())){adminView='reports';staff();}break;case 'admin-csv':adminExport();break;case 'admin-print':if(canReport(adminScope())&&adminView==='reports')printDemoReport(adminScope());break;case 'advance':if(canUpdateQueue(adminScope())&&stage<2){stage++;staff();}break;case 'export':if(canUpdateQueue(adminScope()))exportData();break;
  }
 });
-if(previewSlot && (Object.hasOwn(levels,previewSlot)||knowledge.some(article=>article[0]===previewSlot))){
+if(formPreview){
+ document.body.classList.add('voice-preview-page');
+ document.addEventListener('click',event=>{
+  const link=event.target.closest('a,[data-go]');
+  if(link&&!['next-multi','skip-measurements','skip-optional','review-risk','review-confirm','review-unsure','review-missing'].includes(link.dataset.go)){
+   event.preventDefault();event.stopImmediatePropagation();
+  }
+ },true);
+ document.addEventListener('submit',event=>{
+  if(!['measurements','assessment-area'].includes(event.target.id)&&!event.target.querySelector('[name=province]')){event.preventDefault();event.stopImmediatePropagation();}
+ },true);
+ question();
+}else if(previewSlot && (Object.hasOwn(levels,previewSlot)||knowledge.some(article=>article[0]===previewSlot))){
  document.body.classList.add('voice-preview-page');
  document.addEventListener('click',event=>{
   if(event.target.closest('a,button:not(.voice-speaker)')){event.preventDefault();event.stopImmediatePropagation();}

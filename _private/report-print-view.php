@@ -52,7 +52,7 @@ if (in_array($view,['evaluation','activity'],true) && !$region && $identity['rol
   </tbody></table>
   <h2>จำนวนรอบที่ตอบถึงแต่ละข้อ</h2>
   <table><thead><tr><th>ข้อ</th><th>จำนวนรอบ</th></tr></thead><tbody>
-   <?php for ($step=1;$step<=10;$step++): ?>
+   <?php for ($step=1;isset($activity['counts']['step_'.$step]);$step++): ?>
     <tr><th scope="row"><?= $step ?></th><td><?= number_format((int)$activity['counts']['step_'.$step]) ?></td></tr>
    <?php endfor; ?>
   </tbody></table>

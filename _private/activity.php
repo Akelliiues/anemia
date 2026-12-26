@@ -27,9 +27,14 @@ function anemiaActivitySummary(PDO $db, string $month, string $scope = '', array
     $outcomes = ['first'=>[], 'review_done'=>[]];
     foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $key = $row['event_name'];
-        if (!isset($counts[$key])) continue;
+        if (!isset($counts[$key]) && !preg_match('/^step_(1[1-9]|2[0-9]|30)$/D',$key)) continue;
+        $counts[$key]??=0;
         $counts[$key] += (int)$row['total'];
         if (isset($outcomes[$key]) && $row['outcome'] !== null) $outcomes[$key][$row['outcome']] = (int)$row['total'];
+    }
+    for ($i=30;$i>10;$i--) if (isset($counts['step_'.$i])) {
+        for ($j=11;$j<$i;$j++) $counts['step_'.$j]??=0;
+        break;
     }
     $summary=['counts'=>$counts, 'outcomes'=>$outcomes];
     if (!$details || !$counts['start']) return $summary;
@@ -78,7 +83,7 @@ function anemiaActivityInput(mixed $input): ?array
     $outcome = $input['outcome'] ?? null;
     $province = $input['province'] ?? null;
     if (!is_string($id) || !preg_match('/^[0-9a-f]{32}$/D',$id)) return null;
-    if (!is_string($event) || (!isset(ANEMIA_ACTIVITY_LABELS[$event]) && $event!=='area')) return null;
+    if (!is_string($event) || (!isset(ANEMIA_ACTIVITY_LABELS[$event]) && $event!=='area' && !preg_match('/^step_(1[1-9]|2[0-9]|30)$/D',$event))) return null;
     if ($province !== null && (!is_string($province) || !preg_match('/^[0-9]{2}$/D',$province))) return null;
     if (in_array($event,['first','review_done'],true)) {
         if (!in_array($outcome,['low','medium','high','unknown'],true)) return null;

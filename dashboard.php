@@ -34,14 +34,14 @@ require __DIR__ . '/_private/request-states.php';
 require_once __DIR__ . '/_private/request-screening.php';
 function queueScreeningBadge(array $row): string
 {
-    if ((int)($row['screening_version'] ?? 0) !== 1) {
+    if (empty($row['screening_version'])) {
         return '<b class="queue-screening">ไม่มีผลแนบ</b>';
     }
     if (!isset($row['screening_score'])) {
         return '<b class="queue-screening">ข้อมูลไม่ครบ</b>';
     }
     $score = (int)$row['screening_score'];
-    $risk = requestScreeningRisk($score);
+    $risk = requestScreeningRisk($score,(int)$row['screening_version']);
     return sprintf('<b class="queue-screening" data-risk="%s">%d คะแนน · เสี่ยง%s</b>',
         esc($risk['level']), $score, esc($risk['label']));
 }
@@ -192,11 +192,12 @@ try {
     $grantQuery=$db->prepare('SELECT scope_kind,scope_code FROM anemia_network_grant WHERE username=?');
     $grantQuery->execute([$staff]);
     $grant=$grantQuery->fetch(PDO::FETCH_ASSOC) ?: null;
+    $canScreening=$isAdmin || in_array($identity['role'],['regional_admin','regional_report','provincial_report'],true);
     $canQueue=$isAdmin || ($grant['scope_kind']??'')==='facility';
     $canRegionalQueue=in_array($identity['role'],['regional_admin','provincial_report'],true);
     $canNetwork=$isAdmin || in_array($grant['scope_kind']??'',['region','province','district','facility'],true);
     [$queueScope,$queueParams]=anemiaQueueNetworkScope($isAdmin,$grant);
-    if (($view==='regional-queue' && !$canRegionalQueue) || ($view==='services' && !$canViewServices) || ($view==='access' && !$canManageAccess) || (in_array($view,['assessment','audit','sample','release','sample-settings','voice-coach','members','programme-report'],true) && !$isAdmin) ||
+    if (($view==='assessment' && !$canScreening) || ($view==='regional-queue' && !$canRegionalQueue) || ($view==='services' && !$canViewServices) || ($view==='access' && !$canManageAccess) || (in_array($view,['audit','sample','release','sample-settings','voice-coach','members','programme-report'],true) && !$isAdmin) ||
         (in_array($view,['contact-queue','scan-request','scanner-install'],true) && !$canQueue) || ($view==='network' && !$canNetwork)) {
         http_response_code(403); exit('บัญชีนี้ไม่มีสิทธิ์เข้าหน้านี้');
     }
@@ -712,7 +713,22 @@ try {
             echo json_encode($request,JSON_THROW_ON_ERROR);
             exit;
         }
-        if ($view === 'services') {
+        if ($view==='assessment') {
+            if (!$isAdmin || $sampleMode || !is_string($_POST['csrf']??null) || !hash_equals($token,$_POST['csrf'])) {
+                http_response_code(403); exit('ตรวจสิทธิ์และโหมดข้อมูลก่อนบันทึก');
+            }
+            require_once __DIR__.'/_private/screening.php';
+            try {
+                if (($_POST['operation']??'')==='preview') {
+                    $data=json_decode((string)($_POST['definition']??''),true,32);
+                    if (!is_array($data)) throw new DomainException('อ่านฉบับร่างไม่ได้');
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(screeningDefinition($data),JSON_THROW_ON_ERROR); exit;
+                }
+                screeningManage($db,$staff,$_POST);
+            }
+            catch (DomainException $error) { http_response_code(422); header('Content-Type: text/plain; charset=utf-8'); exit($error->getMessage()); }
+        } elseif ($view === 'services') {
             if (!$isAdmin || !is_string($_POST['csrf']??null) || !hash_equals($token,$_POST['csrf'])) {
                 http_response_code(403); exit('คำขอหมดอายุ');
             }
@@ -918,7 +934,11 @@ try {
         $queueNext=count($contactQueue)>$pageSize;
         if ($queueNext) array_pop($contactQueue);
     }
-    $forms = $view === 'assessment' ? $db->query('SELECT version_key,state FROM anemia_form_version ORDER BY version_key')->fetchAll(PDO::FETCH_ASSOC) : [];
+    if ($view==='assessment') {
+        require_once __DIR__.'/_private/screening.php';
+        $editions=screeningVersions($db,$isAdmin);
+    }
+
     if ($view==='programme-report') {
         require_once __DIR__.'/_private/participant-programme.php';
         $query=$db->prepare("SELECT COUNT(*) AS started, COUNT(a.account_id) AS paired,
@@ -945,9 +965,6 @@ try {
         if (!$isAdmin) $provinces=array_values(array_filter($provinces,static fn(array $p): bool=>(int)$p['region']===(int)$identity['region']));
     }
     $auditRows = $view === 'audit' ? $db->query('SELECT actor,target_username,action_name,role_name,region,province_code,enabled,changed_at FROM anemia_access_audit ORDER BY id DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC) : [];
-    if ($sampleMode && $view === 'assessment') {
-        $forms = [['version_key'=>'sample-10q-v1','state'=>'draft'],['version_key'=>'sample-10q-v2','state'=>'เปิดใช้ในตัวอย่าง']];
-    }
     if ($sampleMode && $view === 'access') {
         $accessAccounts = [['username'=>'sample-admin','role'=>'account_admin','enabled'=>1,'region'=>null,'province_code'=>null]];
         for ($zone=1;$zone<=13;$zone++) {
@@ -1039,7 +1056,7 @@ try {
         foreach (['start'=>'เริ่มประเมิน','first'=>'ทำรอบแรกครบ','review_done'=>'ทบทวนแล้ว','directory'=>'เปิดค้นหาสถานบริการ'] as $key=>$label) {
             $rows[]=[...$meta,'ภาพรวม',$label,(int)$activity['counts'][$key]];
         }
-        for ($step=1;$step<=10;$step++) $rows[]=[...$meta,'คำถาม','ข้อ '.$step,(int)$activity['counts']['step_'.$step]];
+        for ($step=1;isset($activity['counts']['step_'.$step]);$step++) $rows[]=[...$meta,'คำถาม','ข้อ '.$step,(int)$activity['counts']['step_'.$step]];
         foreach (['first'=>'ครั้งแรก','review_done'=>'หลังทบทวน'] as $round=>$roundLabel) {
             foreach (['low'=>'ต่ำ','medium'=>'ปานกลาง','high'=>'สูง','unknown'=>'ยังสรุปไม่ได้'] as $level=>$label) {
                 $rows[]=[...$meta,$roundLabel,$label,(int)($activity['outcomes'][$round][$level]??0)];
@@ -1072,6 +1089,7 @@ $tabs = ['overview'=>'ภาพรวม','reports'=>'รายงานจั�
 $tabs['mobile'] = 'Anemia Staff';
 $tabs['scanner-install'] = 'ติดตั้งแอปสแกน QR';
 if ($isAdmin) $tabs += ['assessment'=>'แบบประเมิน','access'=>'จัดการสิทธิ์','audit'=>'ประวัติสิทธิ์','release'=>'เวอร์ชันและอัปเดต','sample-settings'=>'จัดการข้อมูล','services'=>'การเชื่อมต่อบริการ','contact-queue'=>'คำขอนัดและติดต่อกลับ','scan-request'=>'สแกน QR คำขอ'];
+if ($canScreening) $tabs['assessment']='แบบประเมิน';
 if ($canManageAccess) $tabs['access']='จัดการสิทธิ์';
 if ($canViewServices) $tabs['services']='การเชื่อมต่อบริการ';
 if ($canRegionalQueue) $tabs['regional-queue']='คำขอนัดและติดต่อกลับรายจังหวัด';
@@ -1247,7 +1265,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v255">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v256">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1480,7 +1498,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   <?php require __DIR__.'/_private/activity-cards.php'; ?>
   <div class="staff-data-charts">
    <section class="card admin-chart-card"><h2>ทำแบบประเมินถึงข้อไหน</h2><p>จำนวนรอบที่ตอบถึงแต่ละข้อ เทียบกับยอดสูงสุดในช่วงที่เลือก</p>
-    <?php for ($step=1;$step<=10;$step++): $count=$activityCounts['step_'.$step]; ?>
+    <?php for ($step=1;isset($activity['counts']['step_'.$step]);$step++): $count=$activityCounts['step_'.$step]; ?>
      <div class="staff-data-bar"><span>ข้อ <?= $step ?></span><meter min="0" max="<?= $peak ?>" value="<?= $count ?>" aria-label="จำนวนรอบที่ตอบถึงข้อ <?= $step ?>"></meter><strong><?= number_format($count) ?></strong></div>
     <?php endfor; ?>
    </section>
@@ -2265,10 +2283,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   <?php elseif ($view === 'team'): ?>
   <section class="card admin-report"><?php workspaceInfo($view); ?></section>
   <?php elseif ($view === 'assessment'): ?>
-  <section class="card admin-report"><h2>รุ่นแบบประเมิน</h2><p>ชุดอัปโหลดนี้ยังปิดการรับคำตอบสุขภาพจริง</p>
-  <div class="tablewrap"><table class="admin-table"><thead><tr><th>รุ่น</th><th>สถานะ</th></tr></thead><tbody>
-  <?php foreach ($forms as $form): ?><tr><td><?= esc($form['version_key']) ?></td><td><?= $form['state'] === 'draft' ? 'ฉบับร่าง' : esc($form['state']) ?></td></tr><?php endforeach; ?>
-  </tbody></table></div><p><a class="action" href="index.html"><?= workspaceIcon('ready') ?>เปิดหน้าประเมิน</a></p></section>
+  <?php require __DIR__.'/_private/screening-view.php'; ?>
   <?php endif; ?>
  </div>
 </div>

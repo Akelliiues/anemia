@@ -43,16 +43,20 @@ try {
         exit;
     }
     [$id,$event,$outcome,$province] = $data;
+    $raw=json_decode($body,true,5);
+    $version=$raw['formVersion']??1;
+    if (!is_int($version)||$version<1||$version>255) { http_response_code(400);exit; }
     if ($event === 'start') {
-        $save = $db->prepare("INSERT INTO anemia_draft_activity (round_id,event_name,province_code,started_on)
-            VALUES (?,'start',(SELECT code FROM anemia_province WHERE code=?),?)
+        $save = $db->prepare("INSERT INTO anemia_draft_activity (round_id,event_name,province_code,started_on,form_version)
+            VALUES (?,'start',(SELECT code FROM anemia_province WHERE code=?),?,?)
             ON DUPLICATE KEY UPDATE round_id=round_id");
-        $save->execute([$id,$province,date('Y-m-d')]);
+        $save->execute([$id,$province,date('Y-m-d'),$version]);
     } elseif ($event==='area') {
         $db->beginTransaction();
-        $start=$db->prepare("SELECT started_on FROM anemia_draft_activity WHERE round_id=? AND event_name='start' FOR UPDATE");
+        $start=$db->prepare("SELECT started_on,form_version FROM anemia_draft_activity WHERE round_id=? AND event_name='start' FOR UPDATE");
         $start->execute([$id]);
-        $startedOn=$start->fetchColumn();
+        $round=$start->fetch(PDO::FETCH_ASSOC);
+        $startedOn=$round['started_on']??null;
         $directory=$db->prepare('SELECT code FROM anemia_province WHERE code=?');
         $directory->execute([$province]);
         if (!$startedOn || !$directory->fetchColumn()) {
@@ -61,13 +65,13 @@ try {
             exit;
         }
         $db->prepare('UPDATE anemia_draft_activity SET province_code=? WHERE round_id=?')->execute([$province,$id]);
-        $db->prepare("INSERT INTO anemia_draft_activity(round_id,event_name,outcome,province_code,started_on)
-            VALUES (?,'area',?,?,?) ON DUPLICATE KEY UPDATE outcome=VALUES(outcome)")
-            ->execute([$id,$outcome,$province,$startedOn]);
+        $db->prepare("INSERT INTO anemia_draft_activity(round_id,event_name,outcome,province_code,started_on,form_version)
+            VALUES (?,'area',?,?,?,?) ON DUPLICATE KEY UPDATE outcome=VALUES(outcome)")
+            ->execute([$id,$outcome,$province,$startedOn,$round['form_version']]);
         $db->commit();
     } else {
-        $save = $db->prepare("INSERT IGNORE INTO anemia_draft_activity (round_id,event_name,outcome,province_code,started_on)
-            SELECT source.round_id,?,?,source.province_code,source.started_on FROM anemia_draft_activity source
+        $save = $db->prepare("INSERT IGNORE INTO anemia_draft_activity (round_id,event_name,outcome,province_code,started_on,form_version)
+            SELECT source.round_id,?,?,source.province_code,source.started_on,source.form_version FROM anemia_draft_activity source
             WHERE source.round_id=? AND source.event_name='start'");
         $save->execute([$event,$outcome,$id]);
     }

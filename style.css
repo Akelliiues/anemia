@@ -3425,3 +3425,28 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 #domain-scores:target{outline:2px solid var(--violet)}
 @media(min-width:50rem) and (max-width:65rem){.staff-data-metrics{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:no-preference){.activity-tile:hover button>svg{transform:translateX(2px)}}
+
+/* Screening version editor */
+.form-studio .studio-row,.studio-item,.studio-nav,.studio-choice{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.form-studio .studio-row{justify-content:space-between;margin:.55rem 0}
+.form-studio .studio-row label{flex:1 1 10rem}
+.studio-nav{background:color-mix(in srgb,var(--violet) 8%,transparent);padding:.4rem;border-radius:1rem;margin:.8rem 0}
+.studio-nav button{flex:1 1 9rem;white-space:nowrap}
+.form-studio [hidden]{display:none!important}
+.form-studio fieldset{border:1px solid var(--line);border-radius:.85rem;min-width:0;padding:.85rem;display:grid;gap:.6rem}
+.form-studio :is(input:not([type=checkbox]),textarea,select){width:100%;min-width:0}
+.form-studio .studio-item{padding:.55rem;border-bottom:1px solid var(--line);border-radius:.55rem}
+.studio-item:hover{background:color-mix(in srgb,var(--violet) 7%,transparent)}
+.studio-item .studio-caption{flex:1;min-width:6rem;padding:.4rem;background:transparent;box-shadow:none;text-align:left;font:inherit;color:var(--ink);border:0;cursor:pointer}
+.studio-item .action{padding:.3rem .6rem;min-height:2rem}
+.studio-item input[role=switch]{appearance:none;width:2.6rem;height:1.5rem;border-radius:2rem;background:#70788d;cursor:pointer;padding:.2rem}
+.studio-item input[role=switch]:checked{background:#207653}
+.studio-item input[role=switch]::before{content:'';display:block;background:white;width:1.1rem;height:1.1rem;border-radius:50%}
+.studio-item input[role=switch]:checked::before{transform:translateX(1.1rem)}
+#studio-frame{width:100%;height:72dvh;border:1px solid var(--line);border-radius:1rem;margin-top:.75rem}
+#studio-editor{width:min(42rem,95vw);overflow:auto}
+#studio-editor p{margin:.2rem 0;font-size:.9rem}
+.studio-choice{margin:.35rem 0}
+#studio-options input[aria-label=คำตอบ]{flex:1 1 9rem}
+#studio-options input[type=number]{width:5.5rem}
+#studio-notice:not(:empty){padding:.55rem;border-inline-start:3px solid var(--violet)}

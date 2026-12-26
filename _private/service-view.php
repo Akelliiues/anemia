@@ -5,9 +5,19 @@ $serviceTab=is_string($_GET['service']??null) && isset($services[$_GET['service'
 $serviceNotice=$_SESSION['service_notice']??'';
 unset($_SESSION['service_notice']);
 [$serviceName,$serviceIcon,$serviceFields]=$services[$serviceTab];
-$settings=anemiaServiceSettings($serviceTab);
+$settings=anemiaServiceSettings($serviceTab,$db);
 $ready=anemiaServiceReady($serviceTab,$settings);
-$mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line-messaging'?'live':'off');
+$mode=anemiaServiceMode($serviceTab,$settings);
+$storageIssue=$isAdmin?anemiaServiceStorageIssue($db,$settings):'';
+$loginService=!in_array($serviceTab,['otp','line-messaging'],true);
+$serviceStatus=match (true) {
+    !empty($settings['locked'])=>'อ่านค่าไม่ได้',
+    $mode==='pending'=>'รอการเชื่อมต่อ',
+    $mode==='off'=>isset($settings['updated_at'])?'ปิดอยู่':'รอตั้งค่า',
+    !$ready=>'ตรวจการตั้งค่า',
+    $mode==='test'=>'โหมดทดสอบ',
+    default=>'เปิดใช้จริง',
+};
 ?>
 <section class="card admin-report service-panel">
  <nav class="service-tabs" aria-label="บริการภายนอก">
@@ -23,19 +33,20 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
  <?php endforeach; ?>
  </nav>
  <div class="service-heading"><h2><?= esc($serviceName) ?></h2>
- <span class="service-status"><?= !$ready?'รอตั้งค่า':($mode==='live'?($serviceTab==='line-messaging'?'เปิดใช้งานจริง':'เปิดใช้จริง · ควรทดสอบจากหน้าบ้าน'):'ตั้งค่าครบ') ?></span></div>
+ <span class="service-status"><?= esc($serviceStatus) ?></span></div>
  <?php if ($serviceNotice!==''): ?><p class="notice" role="status"><?= esc($serviceNotice) ?></p><?php endif; ?>
  <?php if ($isAdmin): ?>
  <?php if (isset($settings['updated_at'])): ?><p class="service-meta">อัปเดตล่าสุด <?= esc(workspaceThaiShortDate($settings['updated_at'])) ?> โดย <?= esc($settings['updated_by']) ?></p><?php endif; ?>
- <?php if (anemiaServiceKey()===null): ?><p class="notice">ตั้งค่า ANEMIA_SERVICE_SETTINGS_KEY บนโฮสต์เพื่อเปิดการบันทึก</p><?php endif; ?>
+ <?php if ($storageIssue!==''): ?><p class="notice" role="alert"><?= esc($storageIssue) ?></p>
+ <?php elseif (anemiaServiceKey($db)===null): ?><p class="service-meta">ระบบจะสร้างคีย์เข้ารหัสอัตโนมัติเมื่อบันทึกครั้งแรก</p><?php endif; ?>
  <?php if (!function_exists('curl_init')): ?><p class="notice">เปิด PHP cURL บนโฮสต์ก่อนเชื่อมต่อบริการ</p><?php endif; ?>
  <?php if ($serviceTab==='thaid' && !function_exists('openssl_verify')): ?><p class="notice">เปิด PHP OpenSSL บนโฮสต์เพื่อยืนยันลายเซ็น ThaID</p><?php endif; ?>
  <?php if ($serviceTab==='thaid'): ?>
   <p>ใช้ Client ID และ Client Secret จากกรมการปกครอง ลงทะเบียน Callback URL ให้ตรง แล้วเปิดใช้จริงหลังได้รับสิทธิ์ เลขอ้างอิงใช้ติดตามการขอเชื่อมต่อ</p>
   <p><a href="https://digitalid.bora.dopa.go.th/pr">เอกสารและช่องทางลงทะเบียน ThaID</a></p>
  <?php endif; ?>
- <?php if (!in_array($serviceTab,['otp','line-messaging'],true)): ?>
-  <div class="network-form"><label>Callback URL <input id="service-callback" readonly value="<?= esc(anemiaServiceCallback()) ?>"></label></div>
+ <?php if ($loginService): ?>
+  <div class="network-form"><label>Callback URL <input id="service-callback" readonly value="<?= esc(anemiaServiceCallback($settings+['portal'=>anemiaServicePortal()])) ?>"></label></div>
   <button type="button" class="action" onclick="const field=document.getElementById('service-callback');field.select();navigator.clipboard?.writeText(field.value).catch(()=>{});"><?= workspaceIcon('layout') ?>คัดลอก Callback URL</button>
   <p>คัดลอก URL นี้ไปตั้งค่าที่ผู้ให้บริการ หน้าเข้าสู่ระบบจะแสดงช่องทางนี้เมื่อเปิดใช้จริง</p>
   <?php if ($serviceTab==='facebook'):
@@ -46,7 +57,14 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
     <a class="action" href="dashboard.php?view=members&amp;member_provider=facebook"><?= workspaceIcon('users') ?>สมาชิกที่เชื่อม Facebook (<?= number_format($facebookMembers) ?>)</a>
    </div>
   <?php endif; ?>
-  <?php if ($mode==='live' && $ready): ?><p><a href="participant-account.php?return=portal" target="_blank" rel="noopener">เปิดหน้าเข้าสู่ระบบเพื่อทดสอบ</a></p><?php endif; ?>
+  <?php if ($ready && in_array($mode,['live','test'],true)): ?>
+   <form method="post" action="participant-account.php" target="_blank" rel="noopener" class="actions">
+    <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+    <input type="hidden" name="provider" value="<?= esc($serviceTab) ?>">
+    <button class="action" name="service_probe" value="1"><?= workspaceIcon('login') ?>ทดสอบเข้าสู่ระบบด้วย <?= esc($serviceName) ?></button>
+    <small>ใช้ค่าที่บันทึกไว้ ทดสอบแล้วจะไม่สร้างบัญชีสมาชิก</small>
+   </form>
+  <?php endif; ?>
  <?php endif; ?>
  <?php if ($serviceTab==='line-messaging'): ?>
  <div class="actions"><button type="button" class="action" onclick="document.getElementById('line-service-dialog').showModal()">
@@ -57,29 +75,39 @@ $mode=$settings['mode']??($ready && $serviceTab!=='thaid' && $serviceTab!=='line
    <h3 id="line-service-title"><?= workspaceIcon('message') ?> ตั้งค่าการเชื่อมต่อ LINE</h3>
    <form method="dialog"><button class="action" aria-label="ปิด"><?= workspaceIcon('close') ?></button></form>
   </div>
-  <?php if (anemiaServiceKey()===null): ?><p class="notice">ตั้งคีย์เข้ารหัสบนโฮสต์ก่อนบันทึก</p><?php endif; ?>
-  <p class="notice">โหมดทดสอบใช้ส่งข้อความจากหน้าตั้งค่ากลุ่ม โหมดเปิดใช้จริงส่งอัตโนมัติผ่านงานเบื้องหลังบนโฮสต์</p>
+  <?php if ($storageIssue!==''): ?><p class="notice"><?= esc($storageIssue) ?></p><?php endif; ?>
+  <p class="notice">ทดสอบ Token แล้วผูกกลุ่มกับโรงพยาบาลตาม HCODE เมื่อเปิดใช้จริง ระบบจะส่งแจ้งเตือนหลังบันทึกคำขอ</p>
  <?php endif; ?>
  <form class="network-form service-form" method="post">
   <input type="hidden" name="csrf" value="<?= esc($token) ?>">
   <input type="hidden" name="service" value="<?= esc($serviceTab) ?>">
+  <input type="hidden" name="revision" value="<?= esc($settings['revision']??'') ?>">
   <?php foreach ($serviceFields as $field=>[$label,$secret]): ?>
    <?php $configured=anemiaServiceValue($settings,$field)!==''; ?>
    <label><?= esc($label) ?><?= $secret && $configured?' · ตั้งค่าแล้ว':'' ?>
-    <input name="<?= esc($field) ?>" type="<?= $secret?'password':'text' ?>" maxlength="512" autocomplete="off"
+    <input name="<?= esc($field) ?>" type="<?= $secret?'password':'text' ?>" maxlength="<?= $serviceTab==='line-messaging'?4096:512 ?>" autocomplete="<?= $secret?'new-password':'off' ?>" spellcheck="false"
       value="<?= $secret?'':esc(anemiaServiceValue($settings,$field)) ?>" placeholder="<?= $secret&&$configured?'เว้นว่างเพื่อใช้ค่าเดิม':'' ?>">
    </label>
   <?php endforeach; ?>
   <label>สถานะบริการ
    <select name="mode">
-    <?php foreach (($serviceTab==='thaid'?['off'=>'ปิด','pending'=>'รอการเชื่อมต่อ','live'=>'เปิดใช้จริง']:['off'=>'ปิด','test'=>'ทดสอบ','live'=>'เปิดใช้จริง']) as $value=>$label): ?>
+    <?php foreach (($serviceTab==='thaid'?['off'=>'ปิด','pending'=>'รอการเชื่อมต่อ','test'=>'ทดสอบ','live'=>'เปิดใช้จริง']:['off'=>'ปิด','test'=>'ทดสอบ','live'=>'เปิดใช้จริง']) as $value=>$label): ?>
      <option value="<?= esc($value) ?>" <?= $mode===$value?'selected':'' ?>><?= esc($label) ?></option>
     <?php endforeach; ?>
    </select>
   </label>
-  <div class="network-actions"><button class="action primary" type="submit" name="service_action" value="save" <?= anemiaServiceKey()===null?'disabled':'' ?>><?= workspaceIcon('save') ?>บันทึกการตั้งค่า</button></div>
+  <div class="network-actions"><button class="action primary" type="submit" name="service_action" value="save" <?= $storageIssue!==''?'disabled':'' ?>><?= workspaceIcon('save') ?>บันทึกการตั้งค่า</button></div>
  </form>
- <?php if ($serviceTab==='line-messaging'): ?></dialog><?php endif; ?>
+ <?php if ($serviceTab==='line-messaging'): ?></dialog>
+  <?php if ($ready && in_array($mode,['test','live'],true)): ?>
+   <form method="post" class="actions">
+    <input type="hidden" name="csrf" value="<?= esc($token) ?>">
+    <input type="hidden" name="service" value="line-messaging">
+    <button class="action" name="service_action" value="line-check"><?= workspaceIcon('check') ?>ตรวจ Token กับ LINE</button>
+   </form>
+   <small>ตั้ง Cron ให้เรียก _private/line-messaging-worker.php ทุกนาทีเพื่อส่งซ้ำกรณีติดขัด</small>
+  <?php endif; ?>
+ <?php endif; ?>
  <?php endif; ?>
  <?php if (!$isAdmin && $serviceTab!=='line-messaging'): ?><p class="notice">ผู้ดูแลระบบส่วนกลางเป็นผู้ตั้งค่าบริการนี้</p><?php endif; ?>
  <?php if ($serviceTab==='line-messaging'):

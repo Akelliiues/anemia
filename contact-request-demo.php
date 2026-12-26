@@ -35,7 +35,7 @@ date_default_timezone_set('Asia/Bangkok');
 
 try {
     $config=require __DIR__.'/_private/config.php';
-    require __DIR__.'/_private/database.php';
+    require_once __DIR__.'/_private/database.php';
     require __DIR__.'/_private/access.php';
     require __DIR__.'/_private/network.php';
     $db=anemiaDatabase($config);

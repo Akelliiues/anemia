@@ -811,7 +811,7 @@ function facilityRequestForm(site,kind,bookingTrial=false){
   </fieldset>
   <fieldset class="facility-request-otp" hidden disabled><legend>ยืนยันเบอร์โทร</legend>
    <p class="notice" id="request-otp-hint"></p>
-   <label>รหัส OTP <input id="request-otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="request-otp-hint request-otp-status"></label>
+   <label>รหัส OTP <input id="request-otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10" required aria-describedby="request-otp-hint request-otp-status"></label>
    <p id="request-otp-status" role="status"></p>
    <div class="actions"><button class="action primary" type="submit">${icon('check')}ยืนยันและส่งคำขอ</button>
    <button class="action" type="button" data-go="edit-request-phone">${icon('arrow')}${bookingTrial?'กลับไปแก้วันที่หรือขอรหัสใหม่':'แก้ข้อมูลหรือขอรหัสใหม่'}</button></div>
@@ -851,7 +851,7 @@ function setRequestVerification(form,verifying,last4='',demoCode=''){
  if(verifying){
   form.querySelector('#request-otp-hint').textContent=demoCode
    ?'รหัสทดสอบ '+demoCode+(form.dataset.bookingTrial==='1'?' · ใช้ข้อมูลจำลองและไม่มีการส่ง SMS':' · เบอร์ลงท้าย '+last4+' · ชื่อและเบอร์ที่กรอกจะบันทึกในคิวทดสอบ โดยไม่มีการส่ง SMS')
-   :'กรอกรหัส 6 หลักจาก SMS ที่ส่งไปยังเบอร์ลงท้าย '+last4;
+   :'กรอกรหัสจาก SMS ที่ส่งไปยังเบอร์ลงท้าย '+last4;
   code.focus();
  }else (form.querySelector('#request-phone')??form.querySelector('#request-consent')).focus();
 }

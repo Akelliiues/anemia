@@ -729,10 +729,17 @@ try {
                         require_once __DIR__.'/_private/line-messaging.php';
                         anemiaLineEnsure($db);
                     }
-                    anemiaSaveService($service,$_POST,$staff);
+                    anemiaSaveService($service,$_POST,$staff,$db);
                     usageAuditWrite($db,$identity,'data-change','service-'.$service);
                     if ($service==='otp') unset($_SESSION['service_otp_test'],$_SESSION['service_otp_verified_at']);
-                    $_SESSION['service_notice']='บันทึกค่าบริการแล้ว';
+                    $_SESSION['service_notice']=match ($_POST['mode']) {
+                        'live'=>'บันทึกและเปิดใช้จริงแล้ว กรุณาทดสอบการเชื่อมต่อกับผู้ให้บริการ',
+                        'test'=>'บันทึกค่าในโหมดทดสอบแล้ว',
+                        'pending'=>'บันทึกข้อมูลการขอเชื่อมต่อแล้ว',
+                        default=>'บันทึกแล้ว บริการนี้ปิดอยู่',
+                    };
+                } elseif ($service==='line-messaging' && $action==='line-check') {
+                    $_SESSION['service_notice']=anemiaTestLineBot();
                 } elseif ($service==='facebook' && $action==='facebook-check') {
                     $_SESSION['service_notice']=anemiaTestFacebook();
                 } elseif ($service==='otp' && in_array($action,['otp-send','otp-check'],true)) {
@@ -810,7 +817,7 @@ try {
         $requestedState=$_GET['status']??'';
         $regionalState=is_string($requestedState) && ($requestedState==='served' || isset(ANEMIA_REQUEST_STATES[$requestedState]))?$requestedState:'';
         $regionalPage=filter_input(INPUT_GET,'page',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000]])?:1;
-        $lineSettings=anemiaServiceSettings('line-messaging');
+        $lineSettings=anemiaServiceSettings('line-messaging',$db);
         $regionalHasLine=isset($lineSettings['updated_at']);
         $regionalIsProvince=$identity['role']==='provincial_report';
         $regionalRegion=(int)($regionalIsProvince?$identity['province_region']:$identity['region']);

@@ -61,7 +61,7 @@ session_start();
 date_default_timezone_set('Asia/Bangkok');
 try {
     $config=require __DIR__.'/_private/config.php';
-    require __DIR__.'/_private/database.php';
+    require_once __DIR__.'/_private/database.php';
     require __DIR__.'/_private/network.php';
     $db=anemiaDatabase($config);
     initializeAnemia($db,$config);
@@ -125,7 +125,7 @@ try {
     $completed=$_SESSION['completed_contact_request']??null;
     $code=$data['code']??null;
     $token=$data['token']??null;
-    if (!is_string($code) || !preg_match('/^[0-9]{6}$/D',$code) || !is_string($token)) requestReply(422,['error'=>'กรุณากรอกรหัส 6 หลัก']);
+    if (!is_string($code) || !preg_match('/^[0-9]{4,10}$/D',$code) || !is_string($token)) requestReply(422,['error'=>'กรุณากรอกรหัสจาก SMS ให้ครบ']);
     if ($completed && $completed['until']>=time() && hash_equals($completed['token'],$token)) requestReply(200,['receipt'=>$completed['receipt']]);
     if (!$pending || $pending['until']<time() || !hash_equals($pending['token'],$token) || (empty($pending['approved']) && $pending['attempts']>=5)) {
         requestReply(422,['error'=>'คำขอรหัสหมดอายุหรือยืนยันเกินจำนวนครั้ง กรุณาขอรหัสใหม่']);
@@ -146,7 +146,8 @@ try {
     $save=$db->prepare('INSERT INTO anemia_contact_queue (receipt,facility,facility_key,request_kind,contact_name,phone,preferred_date,submitted_at,screening_version,screening_score) VALUES (?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE receipt=receipt');
     $save->execute([$receipt,$pending['facility'],$pending['facility_key']??null,$pending['kind'],$pending['name'],$pending['number'],$pending['date'],date('Y-m-d H:i:s'),
         $pending['screening']['version']??null,$pending['screening']['score']??null]);
-    if ($save->rowCount()===1 && (anemiaServiceSettings('line-messaging')['mode']??'off')==='live') {
+    $notify=$save->rowCount()===1 && (anemiaServiceSettings('line-messaging',$db)['mode']??'off')==='live';
+    if ($notify) {
         require_once __DIR__.'/_private/line-messaging.php';
         $db->prepare('INSERT INTO anemia_line_delivery (receipt,retry_key) VALUES (?,?)')
             ->execute([$receipt,anemiaLineRetryKey()]);
@@ -154,6 +155,18 @@ try {
     $db->commit();
     unset($_SESSION['pending_contact_request']);
     $_SESSION['completed_contact_request']=['receipt'=>$receipt,'token'=>$token,'until'=>time()+600];
+    if ($notify) {
+        session_write_close();
+        register_shutdown_function(static function () use ($db,$receipt): void {
+            try {
+                if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+                elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+                anemiaDeliverLine($db,$receipt);
+            } catch (Throwable $error) {
+                error_log('Anemia LINE delivery deferred: '.get_class($error));
+            }
+        });
+    }
     requestReply(200,['receipt'=>$receipt]);
 } catch (Throwable $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();

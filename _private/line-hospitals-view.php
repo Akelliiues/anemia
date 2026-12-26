@@ -39,6 +39,7 @@ if ($search!=='') {
     array_push($params,$term,$term);
 }
 $configured=isset($settings['updated_at']) && empty($settings['locked']);
+$canTestGroup=$configured && in_array($settings['mode']??'off',['test','live'],true) && anemiaServiceReady('line-messaging',$settings);
 $join=$configured?'LEFT JOIN anemia_line_route r ON r.hcode=f.code LEFT JOIN anemia_line_pause lp ON lp.hcode=r.hcode':'';
 $paused=$configured?'lp.hcode IS NOT NULL':'0';
 $linked=$configured?'r.hcode IS NOT NULL':'0';
@@ -66,7 +67,7 @@ unset($_SESSION['line_notice']);
 ?>
 <section class="card" id="line-hospitals">
  <h3><?= workspaceIcon('hospital') ?> กลุ่ม LINE ของโรงพยาบาล</h3>
- <?php if (!$configured): ?><p class="notice">ผู้ดูแลหลักต้องบันทึกการตั้งค่า LINE ที่เมนูการเชื่อมต่อบริการก่อนผูกกลุ่ม</p><?php endif; ?>
+ <?php if (!$canTestGroup): ?><p class="notice">เปิด LINE แจ้งเตือนในโหมดทดสอบหรือเปิดใช้จริงที่เมนูการเชื่อมต่อบริการก่อนผูกกลุ่ม</p><?php endif; ?>
  <p>รพ.สต. ใช้กลุ่มของโรงพยาบาลแม่ข่ายตามทะเบียนโดยอัตโนมัติ</p>
  <form class="network-form line-hospital-filters" method="get">
   <?php foreach ($context as $key=>$value): ?><input type="hidden" name="<?= esc($key) ?>" value="<?= esc($value) ?>"><?php endforeach; ?>
@@ -114,7 +115,7 @@ unset($_SESSION['line_notice']);
    <label>Group ID ของ LINE <input name="line_group" maxlength="33" pattern="[Cc][0-9A-Fa-f]{32}" autocomplete="off" required></label>
    <p class="notice">ระบบส่งข้อความทดสอบเข้ากลุ่มก่อนบันทึก HCODE มาจากทะเบียนโรงพยาบาลที่เลือก</p>
    <div class="network-actions">
-    <button class="action primary" name="line_action" value="line-link" <?= !$configured?'disabled':'' ?>>ทดสอบและบันทึกกลุ่ม</button>
+    <button class="action primary" name="line_action" value="line-link" <?= !$canTestGroup?'disabled':'' ?>>ทดสอบและบันทึกกลุ่ม</button>
     <button class="action" name="line_action" value="line-pause" formnovalidate hidden disabled>พักแจ้งเตือน</button>
     <button class="action" name="line_action" value="line-resume" formnovalidate hidden disabled>เปิดแจ้งเตือน</button>
     <button class="action" name="line_action" value="line-unlink" formnovalidate hidden disabled>ยกเลิกการผูกกลุ่ม</button>

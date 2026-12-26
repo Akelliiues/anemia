@@ -9,15 +9,40 @@ if (!$secure && PHP_SAPI!=='cli-server') { http_response_code(403); exit('เป
 define('ANEMIA_STAFF_BOOT',true);
 require __DIR__.'/_private/participant-account.php';
 require __DIR__.'/_private/icons.php';
-anemiaParticipantSession($secure);
+$probeStart=$_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['service_probe']);
+if ($probeStart) {
+    require_once __DIR__.'/_private/access.php';
+    ini_set('session.use_strict_mode','1');
+    session_name('anemia_staff_session');
+    session_start(['read_and_close'=>true]);
+    if (($_SESSION['until']??0)<=time() || !isset($_SESSION['username'],$_SESSION['csrf']) ||
+        !is_string($_POST['csrf']??null) || !hash_equals($_SESSION['csrf'],$_POST['csrf']) ||
+        !in_array($_POST['provider']??null,['line','google','facebook','thaid'],true) ||
+        (anemiaStaffIdentity(participantDb(),$_SESSION['username'])['role']??null)!=='account_admin') {
+        http_response_code(403);
+        exit('กรุณาเปิดหน้าการเชื่อมต่อบริการด้วยบัญชีผู้ดูแลระบบ');
+    }
+    $_SESSION=[];
+    session_id('');
+}
+// Keep provider tests separate from the participant's login and account-linking session.
+$probe=$probeStart || ($_SERVER['REQUEST_METHOD']==='GET' && is_string($_GET['state']??null) && str_starts_with($_GET['state'],'test-'));
+if ($probe) {
+    ini_set('session.use_strict_mode','1');
+    session_name('anemia_service_probe');
+    session_set_cookie_params(['secure'=>$secure,'httponly'=>true,'samesite'=>'Lax','path'=>'/']);
+    session_start();
+} else {
+    anemiaParticipantSession($secure);
+}
 $_SESSION['csrf']??=bin2hex(random_bytes(32));
 $account=$_SESSION['account']??null;
 if (($_SESSION['until']??0)<time()) { unset($_SESSION['account']); $account=null; }
 require_once __DIR__.'/_private/service-settings.php';
 require_once __DIR__.'/_private/thaid.php';
-$redirect=anemiaServiceCallback();
+$probeProvider=$probeStart?$_POST['provider']:($_SESSION['oauth']['provider']??'');
 $facebookSettings=anemiaServiceSettings('facebook');
-$facebookVersion=anemiaServiceLiveValue($facebookSettings,'ANEMIA_FACEBOOK_GRAPH_VERSION');
+$facebookVersion=anemiaServiceValue($facebookSettings,'ANEMIA_FACEBOOK_GRAPH_VERSION');
 $providers=[
     'line'=>['LINE','https://access.line.me/oauth2/v2.1/authorize','https://api.line.me/oauth2/v2.1/token','openid'],
     'google'=>['Google','https://accounts.google.com/o/oauth2/v2/auth','https://oauth2.googleapis.com/token','openid profile'],
@@ -27,11 +52,17 @@ $providers=[
 foreach ($providers as $key=>$details) {
     $prefix='ANEMIA_'.strtoupper($key);
     $config=$key==='facebook'?$facebookSettings:anemiaServiceSettings($key);
-    $providers[$key]+=[6=>anemiaServiceReady($key,$config) && ($key!=='thaid'||($config['mode']??'')==='live'),4=>anemiaServiceLiveValue($config,$prefix.'_CLIENT_ID'),5=>anemiaServiceLiveValue($config,$prefix.'_CLIENT_SECRET')];
+    $mode=anemiaServiceMode($key,$config);
+    $allowed=$mode==='live' || ($probe && $probeProvider===$key && $mode==='test');
+    $providers[$key]+=[
+        4=>anemiaServiceValue($config,$prefix.'_CLIENT_ID'),
+        5=>anemiaServiceValue($config,$prefix.'_CLIENT_SECRET'),
+        6=>$allowed && anemiaServiceReady($key,$config),
+        7=>anemiaServiceCallback($config),
+        8=>$config['revision']??'',
+    ];
 }
-$canConnect=static fn(string $key): bool => function_exists('curl_init') && isset($providers[$key]) && $providers[$key][6] && $providers[$key][4]!=='' && $providers[$key][5]!=='' &&
-    filter_var($redirect,FILTER_VALIDATE_URL)!==false && parse_url($redirect,PHP_URL_SCHEME)==='https' &&
-    ($key!=='facebook'||anemiaServiceReady('facebook',$facebookSettings));
+$canConnect=static fn(string $key): bool => !empty($providers[$key][6]);
 $invite=$_REQUEST['invite']??'';
 $invite=is_string($invite)&&preg_match('/^[a-f0-9]{32}$/D',$invite)?$invite:'';
 $returnContext=$_REQUEST['return']??'';
@@ -82,7 +113,7 @@ try {
         }
     }
     if ($_SERVER['REQUEST_METHOD']==='POST') {
-        if (!is_string($_POST['csrf']??null)||!hash_equals($_SESSION['csrf'],$_POST['csrf'])) { http_response_code(403); exit('กรุณาเปิดหน้าใหม่'); }
+        if (!$probeStart && (!is_string($_POST['csrf']??null)||!hash_equals($_SESSION['csrf'],$_POST['csrf']))) { http_response_code(403); exit('กรุณาเปิดหน้าใหม่'); }
         $key=$_POST['provider']??'';
         if ($key==='profile-save') {
             $profileEditing=true;
@@ -129,10 +160,11 @@ try {
         }
         if (!is_string($key)||!$canConnect($key)) throw new DomainException('ช่องทางนี้ยังไม่เปิดใช้งาน');
         [, $authorize, , $scope,$client]=$providers[$key];
-        $state=bin2hex(random_bytes(24));
+        $redirect=$providers[$key][7];
+        $state=($probe?'test-':'').bin2hex(random_bytes(24));
         $nonce=bin2hex(random_bytes(24));
         $verifier=bin2hex(random_bytes(32));
-        $_SESSION['oauth']=['state'=>$state,'provider'=>$key,'until'=>time()+600,'account'=>$account,'invite'=>$invite,'nonce'=>$nonce,'verifier'=>$verifier,'return_context'=>$returnContext];
+        $_SESSION['oauth']=['state'=>$state,'revision'=>$providers[$key][8],'provider'=>$key,'until'=>time()+600,'account'=>$account,'invite'=>$invite,'nonce'=>$nonce,'verifier'=>$verifier,'return_context'=>$returnContext];
         $params=['response_type'=>'code','client_id'=>$client,'redirect_uri'=>$redirect,'state'=>$state,'scope'=>$scope];
         if (in_array($key,['google','line'],true)) $params+=['code_challenge'=>rtrim(strtr(base64_encode(hash('sha256',$verifier,true)),'+/','-_'),'='),'code_challenge_method'=>'S256'];
         if (in_array($key,['line','thaid'],true)) $params['nonce']=$nonce;
@@ -145,6 +177,8 @@ try {
             throw new DomainException('การเชื่อมบัญชีหมดอายุ กรุณาเริ่มใหม่');
         }
         unset($_SESSION['oauth']);
+        if (($flow['revision']??'')!==$providers[$key][8]) throw new DomainException('การตั้งค่าบริการเปลี่ยนแล้ว กรุณาเริ่มใหม่');
+        $redirect=$providers[$key][7];
         $invite=$flow['invite'];
         $returnContext=$flow['return_context']??(!empty($flow['portal'])?'portal':'');
         $returnToPortal=$returnContext!=='';
@@ -170,15 +204,33 @@ try {
         }
         $subject=$info[$key==='facebook'?'id':'sub']??null;
         if (!is_string($subject)||$subject==='') throw new RuntimeException('Missing provider identifier');
-        $db=participantDb();
-        $account=anemiaConnectParticipant($db,$key,$subject,$account,anemiaTeamCookieHash());
-        anemiaStartParticipantSession($db,$account);
-        $target=$participantDestination($returnContext,$invite);
-        header('Location: '.$target,true,303); exit;
+        if ($probe) {
+            $probeSuccess=true;
+        } else {
+            $db=participantDb();
+            $account=anemiaConnectParticipant($db,$key,$subject,$account,anemiaTeamCookieHash());
+            anemiaStartParticipantSession($db,$account);
+            $target=$participantDestination($returnContext,$invite);
+            header('Location: '.$target,true,303); exit;
+        }
     }
 } catch (Throwable $error) {
     if (!$error instanceof DomainException) error_log('Anemia participant OAuth: '.get_class($error));
     $notice=$error instanceof DomainException?$error->getMessage():'เชื่อมบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง';
+}
+if ($probe) {
+    $success=isset($probeSuccess);
+    if (!$success) http_response_code(422);
+    ?>
+    <!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>ผลทดสอบการเชื่อมต่อ</title><link rel="stylesheet" href="style.css?v=portal-ui-v253">
+    <main class="admin-content"><section class="card admin-report">
+     <h1>ทดสอบ <?= participantEscape($providers[$probeProvider][0]??'บริการ') ?></h1>
+     <p role="status"><?= $success?'ยืนยันตัวตนและรับผลกลับสำเร็จ การทดสอบนี้ไม่ได้สร้างหรือผูกบัญชีสมาชิก':participantEscape($notice?:'กรุณาเริ่มทดสอบใหม่จากหน้าการเชื่อมต่อบริการ') ?></p>
+     <a class="action" href="dashboard.php?view=services&amp;service=<?= rawurlencode($probeProvider) ?>">กลับไปตั้งค่าบริการ</a>
+    </section></main></html>
+    <?php
+    exit;
 }
 $linked=[];
 $username=null;

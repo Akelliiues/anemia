@@ -3,7 +3,7 @@ if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
 $canManageLine=$isAdmin || in_array($grant['scope_kind']??'',['region','province','district'],true);
 if (($_GET['network_tab']??'')==='line' && $canManageLine) {
     require_once __DIR__.'/service-settings.php';
-    $settings=anemiaServiceSettings('line-messaging');
+    $settings=anemiaServiceSettings('line-messaging',$db);
     ?>
     <div class="actions"><a class="action" href="dashboard.php?view=network&amp;network_tab=booking"><?= workspaceIcon('calendar') ?> การรับจองออนไลน์</a></div>
     <?php

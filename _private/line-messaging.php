@@ -80,7 +80,7 @@ function anemiaLineSaveRoute(PDO $db,bool $isAdmin,?array $grant,array $input): 
         return 'ยกเลิกกลุ่ม LINE ของ '.$name.' แล้ว';
     }
     if (!anemiaLineGroup($group)) throw new DomainException('กรุณาระบุ Group ID ของ LINE');
-    $settings=anemiaServiceSettings('line-messaging');
+    $settings=anemiaServiceSettings('line-messaging',$db);
     if (!anemiaServiceReady('line-messaging',$settings) || !in_array($settings['mode']??'off',['test','live'],true)) {
         throw new DomainException('บันทึก Channel Access Token และเลือกโหมดทดสอบหรือเปิดใช้จริงก่อน');
     }
@@ -90,4 +90,73 @@ function anemiaLineSaveRoute(PDO $db,bool $isAdmin,?array $grant,array $input): 
     $db->prepare('INSERT INTO anemia_line_route (hcode,group_id) VALUES (?,?) ON DUPLICATE KEY UPDATE group_id=VALUES(group_id)')
         ->execute([$code,$group]);
     return 'LINE รับข้อความทดสอบแล้วและบันทึกกลุ่มของ '.$name.' เรียบร้อย';
+}
+
+function anemiaDeliverLine(PDO $db, ?string $onlyReceipt=null): void
+{
+    $settings=anemiaServiceSettings('line-messaging',$db);
+    if (($settings['mode']??'off')!=='live') return;
+    if (!anemiaServiceReady('line-messaging',$settings)) throw new RuntimeException('LINE settings unavailable');
+    $base=rtrim(getenv('ANEMIA_LINE_PORTAL_URL') ?: ($settings['portal']??'https://anemia.ssotansum.com'),'/');
+    $filter=$onlyReceipt===null?'':' AND d.receipt=?';
+    $query=$db->prepare("SELECT d.receipt,d.retry_key,d.attempts,
+        TIMESTAMPDIFF(SECOND,d.created_at,NOW()) AS age,
+        q.facility_key,q.facility,q.request_kind,q.state,q.submitted_at
+        FROM anemia_line_delivery d LEFT JOIN anemia_contact_queue q ON q.receipt=d.receipt
+        WHERE d.status='pending' AND d.next_at<=NOW()$filter ORDER BY d.next_at,d.receipt LIMIT 20");
+    $query->execute($onlyReceipt===null?[]:[$onlyReceipt]);
+    $jobs=$query->fetchAll(PDO::FETCH_ASSOC);
+    // Claim each due job briefly so the web request and the scheduled worker cannot send it together.
+    $claim=$db->prepare("UPDATE anemia_line_delivery SET next_at=TIMESTAMPADD(SECOND,60,NOW())
+        WHERE receipt=? AND status='pending' AND next_at<=NOW()");
+    $route=$db->prepare("SELECT r.group_id,f.name,(p.hcode IS NOT NULL) AS paused FROM anemia_line_route r
+        JOIN anemia_network_facility f ON f.code=r.hcode AND f.kind='hospital'
+        LEFT JOIN anemia_line_pause p ON p.hcode=r.hcode WHERE r.hcode=?");
+    $finish=$db->prepare("UPDATE anemia_line_delivery SET status=?,http_status=? WHERE receipt=? AND status='pending'");
+    $retry=$db->prepare('UPDATE anemia_line_delivery SET attempts=attempts+1,http_status=?,next_at=TIMESTAMPADD(SECOND,?,NOW()) WHERE receipt=?');
+    $token=anemiaServiceValue($settings,'ANEMIA_LINE_MESSAGING_TOKEN');
+    foreach ($jobs as $job) {
+        $receipt=$job['receipt'];
+        $claim->execute([$receipt]);
+        if ($claim->rowCount()!==1) continue;
+        if ($job['state']!=='pending') {
+            $finish->execute(['cancelled',null,$receipt]);
+            continue;
+        }
+        if ((int)$job['age']>=82800) {
+            $finish->execute(['failed',null,$receipt]);
+            continue;
+        }
+        $facility=anemiaBookingFacility($db,$job['facility_key']??'');
+        $code=$facility?anemiaLineDestination($facility):null;
+        $route->execute([$code]);
+        $destination=$route->fetch(PDO::FETCH_ASSOC);
+        if (!$destination) {
+            $finish->execute(['unrouted',null,$receipt]);
+            continue;
+        }
+        if ($destination['paused']) {
+            $finish->execute(['paused',null,$receipt]);
+            continue;
+        }
+        $kind=$job['request_kind']==='appointment'?'ขอนัดตรวจ':'ขอติดต่อกลับ';
+        $destinationName=$destination['name'];
+        $selectedCode=$facility['code'];
+        $selected=anemiaLineShortName($job['facility']);
+        $receiver=anemiaLineShortName($destinationName);
+        $body="$kind · {$job['submitted_at']}\nหน่วยที่เลือก $selectedCode $selected\nรับประสาน $code $receiver";
+        $url=$base.'/dashboard.php?view=contact-queue&request='.rawurlencode($receipt);
+        $message=['type'=>'template','altText'=>'มีคำขอใหม่ใน Anemia Portal','template'=>[
+            'type'=>'buttons','text'=>$body,
+            'actions'=>[['type'=>'uri','label'=>'เปิดคำขอ','uri'=>$url]],
+        ]];
+        $status=anemiaLinePush($token,$destination['group_id'],$message,$job['retry_key']);
+        if ($status===200 || $status===409) {
+            $finish->execute(['sent',$status,$receipt]);
+        } elseif (($status===0 || $status===429 || $status>=500) && (int)$job['attempts']<3) {
+            $retry->execute([$status,60*(2**(int)$job['attempts']),$receipt]);
+        } else {
+            $finish->execute(['failed',$status,$receipt]);
+        }
+    }
 }

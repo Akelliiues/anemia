@@ -116,7 +116,8 @@ try {
         $number='+66'.substr($phone,1);
         $sent=verifyProvider($service,$apiKey,$secret,false,['To'=>$number,'Channel'=>'sms']);
         if (($sent['status']??null)!=='pending' || !preg_match('/^VE[0-9a-f]{32}$/iD',$sent['sid']??'')) throw new RuntimeException('Verification did not start');
-        $_SESSION['pending_contact_request']=['sid'=>$sent['sid'],'screening'=>$screening,'number'=>$number,'name'=>trim($name),'kind'=>$kind,'facility'=>$facility[0],
+        $_SESSION['pending_contact_request']=['sid'=>$sent['sid'],'screening'=>$screening,
+            'assessment_round'=>is_string($data['assessmentRound']??null) && preg_match('/^[a-f0-9]{32}$/D',$data['assessmentRound']) ? $data['assessmentRound'] : null,'number'=>$number,'name'=>trim($name),'kind'=>$kind,'facility'=>$facility[0],
             'facility_key'=>$facilityKey,'date'=>$date?:null,'until'=>time()+600,'attempts'=>0,'token'=>bin2hex(random_bytes(16))];
         requestReply(200,['token'=>$_SESSION['pending_contact_request']['token'],'last4'=>substr($phone,-4)]);
     }
@@ -143,9 +144,11 @@ try {
         $db->rollBack();
         requestReply(409,['error'=>'หน่วยบริการเปลี่ยนสถานะระหว่างกรอก กรุณาเลือกหน่วยอื่น ข้อมูลที่กรอกยังอยู่ในหน้านี้']);
     }
-    $save=$db->prepare('INSERT INTO anemia_contact_queue (receipt,facility,facility_key,request_kind,contact_name,phone,preferred_date,submitted_at,screening_version,screening_score) VALUES (?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE receipt=receipt');
+    $save=$db->prepare('INSERT INTO anemia_contact_queue (receipt,facility,facility_key,request_kind,contact_name,phone,preferred_date,submitted_at,screening_version,screening_score,assessment_round)
+        VALUES (?,?,?,?,?,?,?,?,?,?,(SELECT round_id FROM anemia_draft_activity WHERE round_id=? AND event_name=\'directory\'))
+        ON DUPLICATE KEY UPDATE receipt=receipt');
     $save->execute([$receipt,$pending['facility'],$pending['facility_key']??null,$pending['kind'],$pending['name'],$pending['number'],$pending['date'],date('Y-m-d H:i:s'),
-        $pending['screening']['version']??null,$pending['screening']['score']??null]);
+        $pending['screening']['version']??null,$pending['screening']['score']??null,$pending['assessment_round']??null]);
     $notify=$save->rowCount()===1 && (anemiaServiceSettings('line-messaging',$db)['mode']??'off')==='live';
     if ($notify) {
         require_once __DIR__.'/_private/line-messaging.php';

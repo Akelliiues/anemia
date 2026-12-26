@@ -37,18 +37,27 @@ function anemiaActivitySummary(PDO $db, string $month, string $scope = '', array
     // The same period and province restrictions apply to every breakdown.
     $period=$annual?'SUBSTR(e.started_on,1,7)':'e.started_on';
     $query=$db->prepare("SELECT $period AS bucket,e.province_code,COUNT(*) AS total,
-        COUNT(d.round_id) AS searched,COUNT(c.round_id) AS callbacks
+        COUNT(d.round_id) AS searched
         FROM (SELECT e.round_id,e.started_on,e.province_code".$sql." AND e.event_name='start') e
         LEFT JOIN anemia_draft_activity d ON d.round_id=e.round_id AND d.event_name='directory'
-        LEFT JOIN anemia_draft_activity c ON c.round_id=d.round_id AND c.event_name='callback_sent'
         GROUP BY $period,e.province_code ORDER BY bucket");
     $query->execute($bounds);
     while ($row=$query->fetch(PDO::FETCH_ASSOC)) {
         foreach (['period'=>$row['bucket'],'province'=>$row['province_code']??''] as $group=>$index) {
-            foreach (['total','searched','callbacks'] as $field) {
+            foreach (['total','searched'] as $field) {
                 $summary[$group][$index][$field]=($summary[$group][$index][$field]??0)+(int)$row[$field];
             }
         }
+    }
+    if ($counts['directory']) {
+        // Deduplicate verified phone numbers only within this filtered cohort and request type.
+        $query=$db->prepare("SELECT q.request_kind,COUNT(DISTINCT q.phone) AS phones,
+            COUNT(DISTINCT q.assessment_round) AS rounds,COUNT(*) AS requests
+            FROM (SELECT e.round_id".$sql." AND e.event_name='directory') d
+            JOIN anemia_contact_queue q ON q.assessment_round=d.round_id
+            GROUP BY q.request_kind");
+        $query->execute($bounds);
+        while ($row=$query->fetch(PDO::FETCH_ASSOC)) $summary['requests'][$row['request_kind']]=$row;
     }
     if ($counts['review_done']) {
         $query=$db->prepare("SELECT f.outcome AS before_level,r.outcome AS after_level,COUNT(*) AS total

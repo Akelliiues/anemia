@@ -3380,15 +3380,42 @@ body:has(> .portal-neural-page) {isolation:isolate;}
 .activity-tile small{display:block;font-size:.8rem;line-height:1.45}
 .staff-data-metrics .activity-tile:is(:hover,:focus-within){border-color:var(--violet);box-shadow:var(--soft-raised)}
 .activity-tile button:focus-visible{outline:2px solid var(--violet)}
-.activity-dialog.booking-settings-dialog{width:min(34rem,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+.activity-dialog.booking-settings-dialog{box-sizing:border-box;width:min(36rem,95vw);max-height:calc(100dvh - 24px);overflow:hidden;overscroll-behavior:contain}
 .activity-dialog h2{font-size:1.18rem;margin:0}
 .activity-dialog p,.activity-dialog table{font-size:.91rem}
 .activity-result{padding:.7rem;border-radius:.75rem;background:color-mix(in srgb,var(--violet) 9%,transparent)}
 .activity-result strong{display:block;font-size:1.4rem;color:var(--violet)}
 .activity-line{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:.75rem}
 .activity-line meter{width:100%;height:.85rem}
-.activity-dialog details{margin-top:.85rem}
-.activity-dialog summary{cursor:pointer;font-weight:700;color:var(--violet)}
+
+.activity-dialog [hidden]{display:none!important}
+.activity-dialog p{margin:.55rem 0;line-height:1.45}
+.activity-dialog .activity-sections:not(:empty),.activity-dialog .activity-pages{display:flex;align-items:center;justify-content:space-between;gap:.35rem;margin:.5rem 0}
+.activity-dialog .activity-sections button{flex:1;padding:.35rem .15rem;font:inherit;font-size:.88rem;font-weight:600;border:1px solid var(--line);border-radius:.65rem;background:transparent;color:var(--ink);cursor:pointer}
+.activity-dialog .activity-sections button[aria-pressed=true]{background:#5536a4;color:white}
+.activity-dialog .activity-pages{margin-bottom:0}
+.activity-dialog .activity-pages button{min-height:2rem;padding:.15rem .95rem;font-size:1.2rem}
+.activity-dialog table{table-layout:fixed}
+.activity-dialog th:first-child{width:44%}
+.activity-dialog .request-conversion{display:flex;align-items:center;justify-content:space-between;gap:.25rem;flex-wrap:wrap;padding:.65rem 0;border-bottom:1px solid var(--line)}
+.request-conversion b{color:var(--violet)}
+.request-conversion small{width:100%}
+@media(max-height:600px),(max-width:420px){
+ .activity-dialog.booking-settings-dialog{padding:.65rem;font-size:.88rem;max-height:calc(100dvh - 10px)}
+ .activity-dialog h2{font-size:1rem}
+ .activity-dialog p,.activity-dialog table{font-size:.8rem;margin:.25rem 0}
+ .activity-dialog .activity-result{padding:.3rem}
+ .activity-dialog .activity-result strong{display:inline;font-size:1rem}
+ .activity-dialog :is(td,th){padding:.18rem}
+ .activity-dialog .activity-line{margin-top:.3rem}
+}
+@media(max-height:420px){
+ .activity-dialog .booking-settings-heading button,.activity-dialog .activity-pages button{min-height:28px;height:28px;padding:0 .65rem}
+ .activity-dialog .booking-settings-heading,.activity-dialog .activity-sections:not(:empty),.activity-dialog .activity-pages{margin:.1rem 0}
+ .activity-dialog .activity-sections button{padding:0 .2rem}
+ .activity-dialog .request-conversion{padding:.15rem 0}
+}
+
 .activity-dialog table{width:100%;border-collapse:collapse;margin-top:.5rem}
 .activity-dialog :is(td,th){text-align:right;padding:.42rem;border-bottom:1px solid var(--line)}
 .activity-dialog :is(td,th):first-child{text-align:left}

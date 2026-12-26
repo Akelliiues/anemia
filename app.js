@@ -43,6 +43,7 @@ let reviewed=false, reviewIndex=null;
 let activityRound=null, activityQueue=Promise.resolve();
 function logActivity(event,outcome=null){
  if(!activityRound)return;
+ if(event==='directory')activityRound={...activityRound,searched:true};
  const body=JSON.stringify({...activityRound,event,outcome});
  activityQueue=activityQueue.then(()=>fetch('activity.php',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',keepalive:true,body})).catch(()=>{});
 }
@@ -795,7 +796,7 @@ function facilityRequestForm(site,kind,bookingTrial=false){
  const screening=originalAnswers.length?assessmentResult():null;
  const formMarkup=`
  <form class="card facility-request-form" id="facility-request-form" ${screening?`data-screening-score="${screening.total??''}"`:''} data-facility-index="${site.index}" data-kind="${kind}" data-booking-trial="${bookingTrial?'1':'0'}" autocomplete="off">
-  <p class="notice">${bookingTrial?'ใช้ข้อมูลติดต่อจำลอง คำขอเข้าคิวทดสอบและไม่มีการส่ง SMS':testAppointmentOtp?'โหมดทดสอบ ชื่อและเบอร์ที่กรอกจะบันทึกในคิวทดสอบ โดยไม่มีการส่ง SMS':'โครงการใช้ชื่อและเบอร์โทรเพื่อประสานเรื่องการตรวจ และใช้เบอร์โทรเพื่อส่งรหัสยืนยันทาง SMS'} ${screening?'เจ้าหน้าที่หน่วยบริการที่รับคำขอจะเห็นผลคัดกรองเบื้องต้นที่แสดงด้านบน':''}</p>
+  <p class="notice">${bookingTrial?'ใช้ข้อมูลติดต่อจำลอง คำขอเข้าคิวทดสอบและไม่มีการส่ง SMS':testAppointmentOtp?'โหมดทดสอบ ชื่อและเบอร์ที่กรอกจะบันทึกในคิวทดสอบ โดยไม่มีการส่ง SMS':'โครงการใช้ชื่อและเบอร์โทรเพื่อประสานเรื่องการตรวจ และใช้เบอร์โทรเพื่อส่งรหัสยืนยันทาง SMS'} ${activityRound?.searched&&!bookingTrial&&!testAppointmentOtp?'ระบบเชื่อมคำขอกับรอบประเมินเพื่อสรุปสถิติการใช้บริการ':''} ${screening?'เจ้าหน้าที่หน่วยบริการที่รับคำขอจะเห็นผลคัดกรองเบื้องต้นที่แสดงด้านบน':''}</p>
   <fieldset class="facility-request-details"><legend>${icon('person')}ข้อมูลติดต่อ</legend>
   ${bookingTrial?'':`<div class="facility-name-fields">
    <label><span>คำนำหน้า</span><select id="request-prefix" required><option value="">เลือกคำนำหน้า</option><option>น.ส.</option><option>นาง</option></select></label>
@@ -913,6 +914,7 @@ async function submitFacilityRequest(form){
  const status=form.querySelector(verifying?'#request-otp-status':'#request-start-status');
  const payload=verifying?{action:'confirm',token:form.dataset.token,code:form.querySelector('#request-otp-code').value}:{
   action:'start',facility:Number(form.dataset.facilityIndex),kind:form.dataset.kind,
+  assessmentRound:activityRound?.searched?activityRound.id:null,
   ...(form.dataset.screeningScore!==undefined?{screening:{version:1,score:form.dataset.screeningScore===''?null:Number(form.dataset.screeningScore)}}:{}),
   ...(!bookingTrial?{prefix:form.querySelector('#request-prefix').value,firstName:form.querySelector('#request-first-name').value,
   lastName:form.querySelector('#request-last-name').value,phone:requestPhoneDigits(form.querySelector('#request-phone').value)}:{}),

@@ -34,6 +34,8 @@ $areaNames=array_column(require __DIR__.'/provinces.php',1,0);
   <form method="dialog"><button class="action" aria-label="ปิด" autofocus><?= workspaceIcon('close') ?></button></form>
  </div>
  <p><?= esc($scopeName) ?> · <?= esc($activityPeriodLabel) ?> · <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?></p>
+ <div class="activity-sections" role="group" aria-label="เลือกข้อมูล"></div>
+ <section data-part="ภาพรวม">
  <div class="activity-result"><strong><?= number_format($n) ?> รอบ</strong> <?= $percent($n,$base) ?> <?= $basis ?> (<?= number_format($base) ?> รอบ)</div>
  <?php if (!$n): ?>
   <p>ไม่พบรอบที่<?= esc($title) ?>ในช่วงและพื้นที่ที่เลือก</p>
@@ -44,7 +46,7 @@ $areaNames=array_column(require __DIR__.'/provinces.php',1,0);
   <h3><?= $key==='first'?'ระดับความเสี่ยงรอบแรก':'ระดับความเสี่ยงหลังทบทวน' ?></h3>
   <?php foreach ($riskLabels as $band=>$name) $bar($name,$activity['outcomes'][$key][$band]??0,$n); ?>
   <?php if ($key==='review_done'): ?>
-   <h3>เปรียบเทียบในรอบเดียวกัน</h3>
+   </section><section data-part="ก่อนและหลัง">
    <?php $paired=$changed=0;
    foreach (($activity['pairs']??[]) as $before=>$levels) foreach ($levels as $after=>$qty) {
        $paired+=$qty;
@@ -60,17 +62,25 @@ $areaNames=array_column(require __DIR__.'/provinces.php',1,0);
    <?php endif; if ($paired<$n): ?><p>ไม่มีข้อมูลจับคู่ก่อนและหลัง <?= number_format($n-$paired) ?> รอบ</p><?php endif; ?>
   <?php endif; ?>
  <?php else: ?>
-  <p>นับการเปิดหน้าค้นหาครั้งเดียวต่อรอบ ยอดนี้ไม่ยืนยันว่ามีการจองหรือติดต่อกลับ</p>
   <?php if (!$sampleMode): ?>
-   <p>พบการส่งคำขอติดต่อกลับในรอบที่เปิดค้นหา <strong><?= number_format(array_sum(array_column($activity['period']??[],'callbacks'))) ?> รอบ</strong> สถิตินี้ไม่ได้บันทึกยอดขอนัดตรวจแยกตามรอบ</p>
+   <?php foreach (['appointment'=>'ขอนัดตรวจ','callback'=>'ฝากเบอร์ติดต่อกลับ'] as $kind=>$label):
+       $item=$activity['requests'][$kind]??[];
+       $rounds=(int)($item['rounds']??0); ?>
+    <div class="request-conversion">
+     <strong><?= $label ?></strong><b><?= number_format($item['phones']??0) ?> เบอร์ไม่ซ้ำ</b>
+     <small><?= number_format($item['requests']??0) ?> คำขอ · <?= number_format($rounds) ?> รอบ · <?= $percent($rounds,$n) ?> ของรอบที่เปิดค้นหา</small>
+    </div>
+   <?php endforeach; ?>
+   <p>นับเบอร์ที่ยืนยัน OTP แยกแต่ละประเภท เบอร์เดียวอาจอยู่ทั้งสองกลุ่ม คำขอเดิมที่ไม่มีรหัสรอบจะไม่ถูกรวม</p>
+  <?php else: ?>
+   <p>ข้อมูลจำลองไม่มีคำขอที่เชื่อมกับรอบประเมิน</p>
   <?php endif; ?>
-  <?php $bar('เปิดค้นหาสถานบริการ',$n,$base); $bar('ไม่ได้เปิดค้นหา',max(0,$base-$n),$base); ?>
  <?php endif; ?>
- <?php if ($n && in_array($key,['start','directory'],true)):
+ </section>
+ <?php if ($n && !$sampleMode && in_array($key,['start','directory'],true)):
   $field=$key==='start'?'total':'searched';
-  if ($sampleMode): ?><p>ข้อมูลจำลองมีเฉพาะยอดรวมตามตัวกรอง</p>
-  <?php else: foreach (['period'=>str_ends_with($activityMonth,'-all')?'เดือน':'วันที่','province'=>'จังหวัด'] as $group=>$heading): ?>
-   <details <?= $group==='period'?'open':'' ?>><summary>แยกตาม<?= $heading ?>ที่เริ่มประเมิน</summary>
+  foreach (['period'=>str_ends_with($activityMonth,'-all')?'เดือน':'วันที่','province'=>'จังหวัด'] as $group=>$heading): ?>
+   <section data-part="ราย<?= $heading==='วันที่'?'วัน':$heading ?>">
     <table><thead><tr><th><?= $heading ?></th><th>รอบ</th><th>สัดส่วน</th></tr></thead><tbody>
     <?php foreach ($activity[$group]??[] as $index=>$row):
      if (!$row[$field]) continue;
@@ -78,14 +88,73 @@ $areaNames=array_column(require __DIR__.'/provinces.php',1,0);
      <tr><td><?= esc($itemName) ?></td><td><?= number_format($row[$field]) ?></td><td><?= $percent($row[$field],$n) ?></td></tr>
     <?php endforeach; ?>
     </tbody></table>
-   </details>
-  <?php endforeach; endif; endif; ?>
+   </section>
+  <?php endforeach; endif; ?>
+ <div class="activity-pages">
+  <button type="button" class="action" aria-label="หน้าก่อน">‹</button>
+  <span aria-live="polite"></span>
+  <button type="button" class="action" aria-label="หน้าถัดไป">›</button>
+ </div>
 </dialog>
 <?php endforeach; ?>
 <script>
 document.querySelectorAll('.activity-tile button').forEach(button=>{
  const dialog=document.getElementById(button.getAttribute('aria-controls'));
- button.addEventListener('click',()=>{dialog.showModal();dialog.scrollTop=0;});
+ const parts=[...dialog.querySelectorAll('[data-part]')];
+ const tabs=dialog.querySelector('.activity-sections'),pager=dialog.querySelector('.activity-pages');
+ const [prev,next]=pager.querySelectorAll('button');
+ let current=0,page=0,pages=[];
+ function render(){
+  const part=parts[current];
+  const items=part.querySelectorAll('tbody tr');
+  const visible=pages[page];
+  if(items.length)items.forEach(row=>row.hidden=!visible.includes(row));
+  else [...part.children].forEach(node=>node.hidden=!visible.includes(node));
+  pager.hidden=pages.length===1;
+  prev.disabled=page===0;
+  next.disabled=page===pages.length-1;
+  pager.querySelector('span').textContent='หน้า '+(page+1)+' / '+pages.length;
+ }
+ function layout(index){
+  current=index;
+  page=0;
+  parts.forEach((part,i)=>part.hidden=i!==index);
+  [...tabs.children].forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===index)));
+  const part=parts[index],rows=[...part.querySelectorAll('tbody tr')];
+  const items=rows.length?rows:[...part.children];
+  items.forEach(node=>node.hidden=false);
+  pager.hidden=true;
+  pages=[[]];
+  // Measure in the current font and viewport, reserving the footer only when needed.
+  if(dialog.scrollHeight>dialog.clientHeight+1){
+   pager.hidden=false;
+   const heights=items.map(node=>{
+    const style=getComputedStyle(node);
+    return node.getBoundingClientRect().height+parseFloat(style.marginTop)+parseFloat(style.marginBottom);
+   });
+   items.forEach(node=>node.hidden=true);
+   const available=parseFloat(getComputedStyle(dialog).maxHeight)-dialog.getBoundingClientRect().height-6;
+   let used=0;
+   items.forEach((node,i)=>{
+    if(used && used+heights[i]>available){pages.push([]);used=0;}
+    pages[pages.length-1].push(node);
+    used+=heights[i];
+   });
+  }else pages=[items];
+  render();
+ }
+ if(parts.length>1)parts.forEach((part,i)=>{
+  const tab=document.createElement('button');
+  tab.type='button';
+  tab.textContent=part.dataset.part;
+  tab.addEventListener('click',()=>layout(i));
+  tabs.append(tab);
+ });
+ prev.onclick=()=>{if(page>0){page--;render();}};
+ next.onclick=()=>{if(page+1<pages.length){page++;render();}};
+ button.addEventListener('click',()=>{dialog.showModal();layout(0);});
+ window.addEventListener('resize',()=>{if(dialog.open)layout(current);});
+ document.fonts.ready.then(()=>{if(dialog.open)layout(current);});
  dialog.addEventListener('click',event=>{
   if(event.target!==dialog)return;
   const r=dialog.getBoundingClientRect();

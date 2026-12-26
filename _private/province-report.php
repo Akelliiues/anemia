@@ -50,7 +50,7 @@ function anemiaProvinceReport(PDO $db,array $provinces,string $month,bool $sampl
     $begin=new DateTimeImmutable(($annual?substr($month,0,4).'-01':$month).'-01',new DateTimeZone('Asia/Bangkok'));
     $codes=array_keys($rows);
     $placeholders=implode(',',array_fill(0,count($codes),'?'));
-    $params=[$begin->format('Y-m-d'),$begin->modify($annual?'+1 year':'+1 month')->format('Y-m-d'),...$codes];
+    $params=[anemiaReportStart($db,$begin->format('Y-m-d')),$begin->modify($annual?'+1 year':'+1 month')->format('Y-m-d'),...$codes];
     $activity=$db->prepare("SELECT province_code,event_name,outcome,COUNT(*) AS total
         FROM anemia_draft_activity WHERE started_on>=? AND started_on<?
         AND province_code IN ($placeholders) AND event_name IN ('start','first')

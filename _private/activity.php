@@ -21,7 +21,7 @@ function anemiaActivitySummary(PDO $db, string $month, string $scope = '', array
     $sql .= ' WHERE e.started_on>=? AND e.started_on<?';
     if ($scope !== '') $sql .= ' AND p.' . $scope;
     $query = $db->prepare($sql . ' GROUP BY e.event_name,e.outcome');
-    $query->execute([$begin->format('Y-m-d'),$begin->modify($annual?'+1 year':'+1 month')->format('Y-m-d'),...$params]);
+    $query->execute([anemiaReportStart($db,$begin->format('Y-m-d')),$begin->modify($annual?'+1 year':'+1 month')->format('Y-m-d'),...$params]);
     $counts = array_fill_keys(array_keys(ANEMIA_ACTIVITY_LABELS),0);
     $outcomes = ['first'=>[], 'review_done'=>[]];
     foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {

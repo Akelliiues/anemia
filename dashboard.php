@@ -220,6 +220,16 @@ try {
         unset($_SESSION['video_storage_notice']);
         $demoReportCount = (int)$db->query('SELECT COUNT(*) FROM anemia_demo_report')->fetchColumn();
         $demoQueueCount = (int)$db->query('SELECT COUNT(*) FROM anemia_contact_demo_queue')->fetchColumn();
+        $canPrepareLaunch = $isAdmin && $staff === 'admin';
+        if ($canPrepareLaunch) {
+            require_once __DIR__.'/_private/project-launch.php';
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                $project = launchSettings($db);
+                $launchCounts = launchCounts($db, $project['starts_on']);
+                $launchNotice = $_SESSION['launch_notice'] ?? null;
+                unset($_SESSION['launch_notice']);
+            }
+        }
     }
     $sampleAllRegions = (int)$db->query("SELECT enabled FROM anemia_host_setting WHERE setting_key='staff_sample_all_regions'")->fetchColumn() === 1;
     if ($view === 'sample') {
@@ -740,6 +750,10 @@ try {
             $enabled = $_POST['sample_enabled'] ?? null;
             $allRegions = isset($_POST['sample_all_regions']) ? '1' : '0';
             if (!$isAdmin || !is_string($_POST['csrf'] ?? null) || !hash_equals($token,$_POST['csrf'])) { http_response_code(403); exit('คำขอหมดอายุ กรุณาเปิดหน้าใหม่'); }
+            if (isset($_POST['launch_action'])) {
+                if (!$canPrepareLaunch) { http_response_code(403); exit('เฉพาะผู้ดูแลระบบหลัก'); }
+                handleProjectLaunch($db, $identity, $_POST);
+            }
             if (($_POST['settings_action'] ?? '')==='video-storage') {
                 usageAuditEnsure($db);
                 try {
@@ -1226,7 +1240,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v252">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v253">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -2207,6 +2221,7 @@ function workspaceInfo(string $page, ?array $release = null): void
     </div>
    </section>
    <?php endif; ?>
+   <?php if ($canPrepareLaunch): require __DIR__.'/_private/project-launch-view.php'; endif; ?>
    <section class="card admin-report sample-setting-card" id="video-storage">
     <div class="sample-section-heading">
      <span class="iconbox"><?= workspaceIcon('file') ?></span>

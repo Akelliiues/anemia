@@ -4,6 +4,7 @@ if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
 
 function anemiaOverviewCounts(PDO $db, string $from, string $until): array
 {
+    $from = anemiaReportStart($db,$from);
     $rows = [];
     $queries = [
         "SELECT DATE_FORMAT(e.started_on,'%Y-%m') AS period,p.region,e.outcome,COUNT(*) AS total

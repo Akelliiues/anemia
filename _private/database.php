@@ -14,11 +14,11 @@ function anemiaDatabase(array $settings): PDO
 function initializeAnemia(PDO $db, array $settings): void
 {
     $db->exec("CREATE TABLE IF NOT EXISTS anemia_schema (version INTEGER PRIMARY KEY) ENGINE=InnoDB");
-    if ($db->query('SELECT version FROM anemia_schema WHERE version=45')->fetchColumn()) return;
+    if ($db->query('SELECT version FROM anemia_schema WHERE version=46')->fetchColumn()) return;
     $lock = $db->query("SELECT GET_LOCK(CONCAT(DATABASE(), ':anemia-schema'), 10)")->fetchColumn();
     if ((int)$lock !== 1) throw new RuntimeException('migration lock unavailable');
     try {
-        if ($db->query('SELECT version FROM anemia_schema WHERE version=45')->fetchColumn()) return;
+        if ($db->query('SELECT version FROM anemia_schema WHERE version=46')->fetchColumn()) return;
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=40')->fetchColumn()) {
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=24')->fetchColumn()) {
         if (!$db->query('SELECT version FROM anemia_schema WHERE version=1')->fetchColumn()) {
@@ -326,12 +326,23 @@ function initializeAnemia(PDO $db, array $settings): void
             }
         }
         $db->exec('INSERT IGNORE INTO anemia_schema (version) VALUES (45)');
+        $db->exec("CREATE TABLE IF NOT EXISTS anemia_project_start (
+            id TINYINT PRIMARY KEY, starts_on DATE NULL, revision INT UNSIGNED NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB");
+        $db->exec('INSERT IGNORE INTO anemia_project_start (id) VALUES (1)');
+        $db->exec('INSERT IGNORE INTO anemia_schema (version) VALUES (46)');
     } catch (Throwable $error) {
         if ($db->inTransaction()) $db->rollBack();
         throw $error;
     } finally {
         $db->query("SELECT RELEASE_LOCK(CONCAT(DATABASE(), ':anemia-schema'))");
     }
+}
+
+function anemiaReportStart(PDO $db, string $from): string
+{
+    $start = $db->query('SELECT starts_on FROM anemia_project_start WHERE id=1')->fetchColumn();
+    return $start && $start > $from ? $start : $from;
 }
 
 function consumeAnemiaAttempt(PDO $db, string $address): bool

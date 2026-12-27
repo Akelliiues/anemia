@@ -2,6 +2,8 @@
 declare(strict_types=1);
 if (!defined('ANEMIA_STAFF_BOOT')) { http_response_code(404); exit; }
 
+require_once __DIR__.'/screening-report.php';
+
 const ANEMIA_PROVINCE_METRICS=[
     'started'=>'เริ่มคัดกรอง','completed'=>'ทำรอบแรกครบ','low'=>'เสี่ยงต่ำ','medium'=>'เสี่ยงปานกลาง',
     'high'=>'เสี่ยงสูง','unknown'=>'ยังสรุปไม่ได้','requested'=>'ส่งคำขอ','attended'=>'มารับบริการ',
@@ -13,7 +15,7 @@ function anemiaProvincePeriodLabel(string $period): string
     return str_ends_with($period,'-all')?'ทุกเดือน ปี '.((int)substr($period,0,4)+543):workspaceThaiMonth($period);
 }
 
-function anemiaProvinceReport(PDO $db,array $provinces,string $month,bool $sample): array
+function anemiaProvinceReport(PDO $db,array $provinces,string $month,bool $sample,string $edition='all',?array $versions=null): array
 {
     $rows=[];
     foreach ($provinces as $province) {
@@ -51,11 +53,16 @@ function anemiaProvinceReport(PDO $db,array $provinces,string $month,bool $sampl
     $codes=array_keys($rows);
     $placeholders=implode(',',array_fill(0,count($codes),'?'));
     $params=[anemiaReportStart($db,$begin->format('Y-m-d')),$begin->modify($annual?'+1 year':'+1 month')->format('Y-m-d'),...$codes];
-    $activity=$db->prepare("SELECT province_code,event_name,outcome,COUNT(*) AS total
-        FROM anemia_draft_activity WHERE started_on>=? AND started_on<?
-        AND province_code IN ($placeholders) AND event_name IN ('start','first')
-        GROUP BY province_code,event_name,outcome");
-    $activity->execute($params);
+    $versions??=screeningRegistry($db);
+    $activityParams=$params;
+    $roundCondition=screeningEditionCondition('s.form_version',$edition,$versions,$activityParams);
+    $activity=$db->prepare("SELECT s.province_code,e.event_name,e.outcome,COUNT(*) AS total
+        FROM anemia_draft_activity s
+        JOIN anemia_draft_activity e ON e.round_id=s.round_id AND e.event_name IN ('start','first')
+        WHERE s.started_on>=? AND s.started_on<? AND s.event_name='start'
+        AND s.province_code IN ($placeholders)$roundCondition
+        GROUP BY s.province_code,e.event_name,e.outcome");
+    $activity->execute($activityParams);
     foreach ($activity->fetchAll(PDO::FETCH_ASSOC) as $item) {
         $row=&$rows[$item['province_code']];
         $total=(int)$item['total'];
@@ -68,6 +75,13 @@ function anemiaProvinceReport(PDO $db,array $provinces,string $month,bool $sampl
         }
         unset($row);
     }
+    $roundJoin='';
+    $requestCondition='';
+    if ($edition!=='all') {
+        // Linked requests inherit their starting round. Unlinked snapshots use the attached version.
+        $roundJoin="LEFT JOIN anemia_draft_activity r ON r.round_id=q.assessment_round AND r.event_name='start'";
+        $requestCondition=screeningEditionCondition('(CASE WHEN r.round_id IS NULL THEN q.screening_version ELSE r.form_version END)',$edition,$versions,$params);
+    }
     $queue=$db->prepare("SELECT LEFT(f.district,2) AS province_code, COUNT(*) AS requested,
         SUM(q.state IN ('attended','test_completed','follow_up') OR c.receipt IS NOT NULL OR EXISTS
             (SELECT 1 FROM anemia_request_history h WHERE h.receipt=q.receipt AND h.state IN ('attended','test_completed'))) AS attended,
@@ -77,7 +91,8 @@ function anemiaProvinceReport(PDO $db,array $provinces,string $month,bool $sampl
         FROM anemia_contact_queue q
         JOIN anemia_network_facility f ON f.facility_key=q.facility_key
         LEFT JOIN anemia_request_confirmation c ON c.receipt=q.receipt
-        WHERE q.submitted_at>=? AND q.submitted_at<? AND LEFT(f.district,2) IN ($placeholders)
+        $roundJoin
+        WHERE q.submitted_at>=? AND q.submitted_at<? AND LEFT(f.district,2) IN ($placeholders)$requestCondition
         GROUP BY LEFT(f.district,2)");
     $queue->execute($params);
     foreach ($queue->fetchAll(PDO::FETCH_ASSOC) as $item) {

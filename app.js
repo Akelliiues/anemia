@@ -276,6 +276,7 @@ function optionCard(option,index,selected,symbol,hint,attribute){
  <span class="option-state" aria-hidden="true">${icon(selected?'check':'next')}</span></button>`;
 }
 function question(preserveScroll=false){
+ if(!preserveScroll)logActivity('item_'+(step+1));
  const {topic,symbol,cue,prompt,options,multi,measurements}=questions[step];
  const displayStep=questions.slice(0,step+1).filter(questionVisible).length+(step>=3?1:0);
  const displayTotal=questions.filter(questionVisible).length+1;
@@ -1210,8 +1211,8 @@ function classify(){
  result(true);
 }
 function nextQuestion(){
+ if(answers[step]!=null)logActivity('item_'+(step+1),'answered');
  if(reviewingMissing){reviewingMissing=false;classify();return;}
- logActivity('step_'+(step+1));
  if(step===2){assessmentArea();return;}
  continueAssessment(step+1);
 }

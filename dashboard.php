@@ -873,10 +873,26 @@ try {
             $overviewData['rows']=anemiaOverviewCounts($db,$from->format('Y-m-d'),$until->format('Y-m-d'));
         }
     }
+    $activityEdition='all';
+    $publishedVersions=[];
+    if (in_array($view,['activity','reports'],true)) {
+        require_once __DIR__.'/_private/screening-report.php';
+        if (!$sampleMode) $publishedVersions=screeningRegistry($db);
+        [$activityEdition,$activityVersions]=screeningReportFilter($publishedVersions,$_GET['form_version']??'all');
+        $versionCaption=$activityVersions[$activityEdition];
+    }
     if ($view==='reports') {
         require_once __DIR__.'/_private/province-report.php';
         $reportMonth=workspaceReportYearPeriod($_GET);
-        $provinceReport=anemiaProvinceReport($db,$provinces,$reportMonth,$sampleMode);
+        $provinceEditionNote='คำขอใช้รุ่นจากรอบเริ่มประเมิน หากไม่พบรอบจะใช้รุ่นที่แนบกับคำขอ ข้อมูลที่ตรวจสอบรุ่นไม่ได้จัดอยู่ใน “ไม่ระบุรุ่น”';
+        $provinceCriteria=[];
+        if (!$sampleMode && isset($publishedVersions[$activityEdition])) {
+            $provinceCriteria=screeningReportForms($db,[$activityEdition]);
+        }
+        $provinceScoreNote=$provinceCriteria
+            ?'เกณฑ์คะแนน V'.$activityEdition.' · '.screeningCriteria($provinceCriteria[$activityEdition])
+            :($activityEdition==='all'?'แต่ละรุ่นอาจใช้เกณฑ์ต่างกัน กรุณาเลือกรุ่นเพื่อดูเกณฑ์คะแนน':'ไม่สามารถยืนยันเกณฑ์คะแนนของข้อมูลที่ไม่ระบุรุ่น');
+        $provinceReport=anemiaProvinceReport($db,$provinces,$reportMonth,$sampleMode,$activityEdition,$publishedVersions);
     }
     $attentionOnly = ($_GET['attention'] ?? '') === '1';
     $queueNow = $db->quote(date('Y-m-d H:i:s'));
@@ -1008,27 +1024,16 @@ try {
             ?'ทุกเดือน ปี '.((int)substr($activityMonth,0,4)+543):workspaceThaiMonth($activityMonth);
         [$activityWhere,$activityParams] = anemiaProvinceScope($identity,$region);
         if ($sampleMode) require_once __DIR__ . '/_private/demo-data.php';
-        $activityEdition='all';
-        $activityVersions=['all'=>'ทุกเวอร์ชัน'];
+        if ($view==='activity') $activityPeriodLabel.=' · '.$activityVersions[$activityEdition];
+        $activity = $sampleMode ? anemiaDemoActivity($db,$demoScope,$activityMonth) : anemiaActivitySummary($db,$activityMonth,$activityWhere,$activityParams,$view==='activity',$activityEdition,$publishedVersions);
         if ($view==='activity') {
-            if (!$sampleMode) {
-                $activityVersions[1]='V1';
-                $live=1;
-                foreach ($db->query("SELECT version_key,state FROM anemia_form_version WHERE version_key LIKE 'screening-%' AND state IN ('live','archived')") as $record) {
-                    $v=(int)substr($record['version_key'],10);
-                    if ($v<2) continue;
-                    $activityVersions[$v]='V'.$v;
-                    if ($record['state']==='live') $live=$v;
-                }
-                $activityVersions[$live].=' · ใช้งานอยู่';
-            }
-            $activityVersions['legacy']='ไม่ระบุรุ่น';
-            $requested=$_GET['form_version']??'all';
-            if (is_string($requested) && isset($activityVersions[$requested])) $activityEdition=$requested;
-            $activityPeriodLabel.=' · '.$activityVersions[$activityEdition];
-        }
-        $activity = $sampleMode ? anemiaDemoActivity($db,$demoScope,$activityMonth) : anemiaActivitySummary($db,$activityMonth,$activityWhere,$activityParams,$view==='activity',$activityEdition);
-        if ($view==='activity') {
+            $selectedIds=$activityEdition==='all'?array_keys($activity['compare']??[]):[$activityEdition];
+            $reportForms=screeningReportForms($db,array_intersect($selectedIds,array_keys($publishedVersions)));
+            $criteria=[];
+            foreach ($reportForms as $id=>$form) $criteria['V'.$id]=screeningCriteria($form);
+            $questionRows=screeningQuestionRows($activity,$reportForms);
+            $priorAnswers=0;
+            foreach ($activity['items']??[] as $entries) $priorAnswers+=array_sum(array_column($entries,'prior'));
             $comparison=[];
             $comparisonLabels=['start'=>'เริ่มประเมิน','first'=>'ทำครบ','review_done'=>'ทบทวน','high'=>'เสี่ยงสูงรอบแรก','directory'=>'เปิดค้นหา'];
             if ($activityEdition==='all') {
@@ -1073,12 +1078,12 @@ try {
         anemiaReportDownload($exportFormat,'anemia-satisfaction-summary',$rows);
     }
     if ($view === 'reports' && in_array($exportFormat,['csv','xlsx'],true)) {
-        $rows=[['ช่วงเวลา','รหัสจังหวัด','จังหวัด','เขตสุขภาพ',...array_values(ANEMIA_PROVINCE_METRICS)]];
+        $rows=[['ช่วงเวลา','รุ่นแบบประเมิน','รหัสจังหวัด','จังหวัด','เขตสุขภาพ',...array_values(ANEMIA_PROVINCE_METRICS),'หมายเหตุรุ่น']];
         foreach ($provinceReport as $row) {
-            $rows[]=[str_ends_with($reportMonth,'-all')?anemiaProvincePeriodLabel($reportMonth):$reportMonth,$row['code'],$row['name'],zoneLabel((int)$row['region']),
-                ...array_map(static fn($key): int=>(int)($row[$key]??0),array_keys(ANEMIA_PROVINCE_METRICS))];
+            $rows[]=[str_ends_with($reportMonth,'-all')?anemiaProvincePeriodLabel($reportMonth):$reportMonth,$versionCaption,$row['code'],$row['name'],zoneLabel((int)$row['region']),
+                ...array_map(static fn($key): int=>(int)($row[$key]??0),array_keys(ANEMIA_PROVINCE_METRICS)),$provinceScoreNote];
         }
-        anemiaReportDownload($exportFormat,'anemia-province-'.$reportMonth,$rows);
+        anemiaReportDownload($exportFormat,'anemia-province-'.$reportMonth.'-'.$activityEdition,$rows);
     }
     if ($view==='activity' && in_array($exportFormat,['csv','xlsx'],true)) {
         $area=$identity['role']==='provincial_report'?($provinces[0]['name']??'จังหวัดที่รับผิดชอบ'):($region?zoneLabel($region):'ทุกเขตและผู้ไม่ระบุจังหวัด');
@@ -1087,7 +1092,15 @@ try {
         foreach (['start'=>'เริ่มประเมิน','first'=>'ทำรอบแรกครบ','review_done'=>'ทบทวนแล้ว','directory'=>'เปิดค้นหาสถานบริการ'] as $key=>$label) {
             $rows[]=[...$meta,'ภาพรวม',$label,(int)$activity['counts'][$key]];
         }
-        for ($step=1;isset($activity['counts']['step_'.$step]);$step++) $rows[]=[...$meta,'คำถาม','ข้อ '.$step,(int)$activity['counts']['step_'.$step]];
+        if ($sampleMode) foreach ($activity['counts'] as $key=>$count) {
+            if (str_starts_with($key,'step_')) $rows[]=[...$meta,'ข้อมูลจำลอง','ข้อ '.substr($key,5),(int)$count];
+        }
+        foreach ($criteria as $versionLabel=>$ranges) $rows[]=[$meta[0],$area,$meta[2],$versionLabel,'เกณฑ์คะแนน',$ranges,''];
+        foreach ($questionRows as $item) {
+            $questionLabel='ข้อ '.$item['order'].' · '.$item['id'].' · '.$item['prompt'];
+            foreach (['shown'=>'แสดง (รอบ)','answered'=>'ตอบ (รอบ)','percent'=>'ร้อยละที่ตอบ','prior'=>'ตอบก่อนเก็บยอดแสดง'] as $field=>$caption)
+                $rows[]=[$meta[0],$area,$meta[2],$item['version'],$caption,$questionLabel,$item[$field]];
+        }
         foreach (['first'=>'ครั้งแรก','review_done'=>'หลังทบทวน'] as $round=>$roundLabel) {
             foreach (['low'=>'ต่ำ','medium'=>'ปานกลาง','high'=>'สูง','unknown'=>'ยังสรุปไม่ได้'] as $level=>$label) {
                 $rows[]=[...$meta,$roundLabel,$label,(int)($activity['outcomes'][$round][$level]??0)];
@@ -1240,10 +1253,9 @@ $selectedVersion??='';
 $activityMonth??='';
 $activityEdition??='all';
 $printReportUrl=static function(string $report) use ($view,$region,$evaluationMonth,$activityMonth,$evaluationAudience,$sampleMode,$selectedVersion,$activityEdition): string {
-    // Keep the selected screening cohort in print links.
     $query=['view'=>$report,'format'=>'print','region'=>$region,'preview'=>$sampleMode?'sample':'live'];
     if ($view===$report && $report!=='programme-report') $query['month']=$report==='activity'?$activityMonth:$evaluationMonth;
-    if ($report==='activity') $query['form_version']=$activityEdition;
+    if (in_array($report,['activity','reports'],true)) $query['form_version']=$activityEdition;
     if ($view===$report && $report==='evaluation') $query+=['audience'=>$evaluationAudience,'version'=>$selectedVersion];
     return 'dashboard.php?'.http_build_query($query);
 };
@@ -1306,7 +1318,7 @@ function workspaceInfo(string $page, ?array $release = null): void
 ?>
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v257">
+<title><?= esc($unitScanner?'สแกน QR ประจำหน่วย':$tabs[$view]) ?> · Anemia Portal</title><script src="theme.js?v=8"></script><script defer src="installed-update.js"></script><link rel="stylesheet" href="style.css?v=portal-ui-v259">
 <?php if ($view==='voice-coach' && isset(anemiaVoiceProgrammeSlots()[$slot])): ?><link rel="stylesheet" href="participant-programme.css?v=13"><?php endif; ?>
 <link rel="manifest" href="<?= $scannerApp?'staff-scanner.webmanifest':'staff.webmanifest' ?>"><link rel="apple-touch-icon" href="<?= $scannerApp?'staff-scanner-192.png':'staff-icon-192.png' ?>"><meta name="theme-color" content="#392656">
 <script defer src="staff-install.js?v=7"></script>
@@ -1402,7 +1414,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    <input type="hidden" name="view" value="<?= esc($view) ?>">
    <input type="hidden" name="region" value="<?= $region ?>">
    <input type="hidden" name="month" value="<?= esc(match ($view) {'reports'=>$reportMonth,'activity'=>$activityMonth,default=>$evaluationMonth}) ?>">
-   <?php if ($view==='activity'): ?><input type="hidden" name="form_version" value="<?= esc($activityEdition) ?>"><?php endif; ?>
+   <?php if ($sampleMode && in_array($view,['activity','reports'],true)): ?><input type="hidden" name="form_version" value="<?= esc($activityEdition) ?>"><?php endif; ?>
    <?php if ($showOverviewCharts): ?>
     <input type="hidden" name="overview_year">
     <input type="hidden" name="overview_month">
@@ -1532,7 +1544,6 @@ function workspaceInfo(string $page, ?array $release = null): void
   </div>
   <?php
    $activityCounts = $activity['counts'];
-   $peak = max(1,$activityCounts['start'],...array_values($activityCounts));
    $riskLabels = ['low'=>'ต่ำ','medium'=>'ปานกลาง','high'=>'สูง','unknown'=>'ยังสรุปไม่ได้'];
    $riskTotals = array_map('array_sum',$activity['outcomes']);
   ?>
@@ -1542,12 +1553,10 @@ function workspaceInfo(string $page, ?array $release = null): void
   </section>
   <?php require __DIR__.'/_private/activity-cards.php'; ?>
   <?php if ($comparison): ?><section class="card admin-report"><div class="tablewrap"><?php require __DIR__.'/_private/activity-comparison.php'; ?></div></section><?php endif; ?>
-  <div class="staff-data-charts">
-   <section class="card admin-chart-card"><h2>ทำแบบประเมินถึงข้อไหน</h2><p>จำนวนรอบที่ตอบถึงแต่ละข้อ เทียบกับยอดสูงสุดในช่วงที่เลือก</p>
-    <?php for ($step=1;isset($activity['counts']['step_'.$step]);$step++): $count=$activityCounts['step_'.$step]; ?>
-     <div class="staff-data-bar"><span>ข้อ <?= $step ?></span><meter min="0" max="<?= $peak ?>" value="<?= $count ?>" aria-label="จำนวนรอบที่ตอบถึงข้อ <?= $step ?>"></meter><strong><?= number_format($count) ?></strong></div>
-    <?php endfor; ?>
-   </section>
+  <section class="card admin-report">
+   <?php require __DIR__.'/_private/question-report.php'; ?>
+  </section>
+  <div class="staff-data-charts activity-risk-only">
    <section class="card admin-chart-card"><h2>ระดับผลก่อนและหลังทบทวน</h2><p>ร้อยละคิดจากยอดของแต่ละรอบ ใช้ดูการกระจายของผล</p>
     <?php foreach ($riskLabels as $levelKey=>$label): ?>
      <div class="staff-data-risk"><h3><?= esc($label) ?></h3>
@@ -1563,7 +1572,7 @@ function workspaceInfo(string $page, ?array $release = null): void
   <section class="card admin-report"><h2>การใช้งานแต่ละขั้นตอน</h2>
    <p>นับครั้งต่อรอบทดลอง ผู้ที่ไม่ระบุจังหวัดรวมอยู่ในรายงานทุกเขตของส่วนกลาง</p>
    <div class="tablewrap"><table class="admin-table"><thead><tr><th>ขั้นตอน</th><th>จำนวนครั้ง</th></tr></thead><tbody>
-    <?php foreach (ANEMIA_ACTIVITY_LABELS as $key=>$label): ?><tr><th scope="row"><?= esc($label) ?></th><td><?= number_format($activity['counts'][$key]) ?></td></tr><?php endforeach; ?>
+    <?php foreach (ANEMIA_ACTIVITY_LABELS as $key=>$label): if (str_starts_with($key,'step_')) continue; ?><tr><th scope="row"><?= esc($label) ?></th><td><?= number_format($activity['counts'][$key]) ?></td></tr><?php endforeach; ?>
    </tbody></table></div>
   </section>
   <section class="card admin-report"><h2>ระดับผลตัวอย่าง</h2>
@@ -1580,13 +1589,17 @@ function workspaceInfo(string $page, ?array $release = null): void
      <?php for ($i=1;$i<=13;$i++): ?><option value="<?= $i ?>" <?= $region === $i ? 'selected' : '' ?>><?= esc(zoneLabel($i)) ?></option><?php endfor; ?>
     </select></label><?php endif; ?>
     <?php workspaceMonthFilters($reportMonth,true); ?>
+   <label>รุ่นแบบประเมิน<select name="form_version">
+   <?php foreach ($activityVersions as $v=>$label): ?><option value="<?= esc((string)$v) ?>" <?= (string)$v===$activityEdition?'selected':'' ?>><?= esc($label) ?></option><?php endforeach; ?>
+   </select></label>
     <button class="action" type="submit"><?= workspaceIcon('filter') ?>แสดง</button>
    </form>
-   <div class="actions"><?php if (!$sampleMode): ?><?php workspaceReportDownloadMenu(['view'=>'reports','region'=>$region,'month'=>$reportMonth]); ?><?php endif; ?><a class="action primary" href="dashboard.php?<?= esc(http_build_query(['view'=>'reports','region'=>$region,'month'=>$reportMonth,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a></div>
+   <div class="actions"><?php if (!$sampleMode): ?><?php workspaceReportDownloadMenu(['view'=>'reports','region'=>$region,'month'=>$reportMonth,'form_version'=>$activityEdition]); ?><?php endif; ?><a class="action primary" href="dashboard.php?<?= esc(http_build_query(['view'=>'reports','region'=>$region,'month'=>$reportMonth,'form_version'=>$activityEdition,'preview'=>$sampleMode?'sample':'live','format'=>'print'])) ?>" target="_blank" rel="noopener" aria-label="พิมพ์รายงาน" title="พิมพ์รายงาน"><?= workspaceIcon('print') ?></a></div>
   </div>
   <section class="card admin-report province-performance" aria-labelledby="province-performance-title">
    <h2 id="province-performance-title">ผลคัดกรองและการส่งต่อรายจังหวัด</h2>
-   <p><?= esc(anemiaProvincePeriodLabel($reportMonth)) ?> · <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?></p>
+   <p><?= esc(anemiaProvincePeriodLabel($reportMonth)) ?> · <?= esc($versionCaption) ?> · <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?></p>
+   <?php if (!$sampleMode): ?><p class="report-note"><?= esc($provinceScoreNote) ?></p><?php endif; ?>
    <?php $shortMetrics=['started'=>'เริ่ม','completed'=>'ทำครบ','low'=>'ต่ำ','medium'=>'ปานกลาง',
        'high'=>'สูง','unknown'=>'ไม่สรุป','requested'=>'ส่งคำขอ','attended'=>'มารับบริการ',
        'tested'=>'ตรวจแล้ว','confirmed'=>'ผลยืนยัน']; ?>
@@ -1605,6 +1618,7 @@ function workspaceInfo(string $page, ?array $release = null): void
    </table></div>
    <details class="province-report-notes">
     <summary>วิธีนับและขอบเขตข้อมูล</summary>
+   <p class="notice"><?= esc($provinceEditionNote) ?></p>
    <p class="notice">ผลคัดกรองนับตามเดือนที่เริ่มและจังหวัดที่ผู้ใช้ระบุ ผลส่งต่อนับตามเดือนที่ส่งคำขอและจังหวัดของหน่วยบริการในทะเบียน โดยแสดงผลติดตามล่าสุดของคำขอในเดือนนั้น</p>
    <p class="notice">ยอดคัดกรองและยอดคำขอมาจากคนละชุดข้อมูล จึงยังคำนวณอัตราจากการคัดกรองไปถึงการตรวจรายคนไม่ได้ ข้อมูลการเรียนยังไม่แยกตามจังหวัด</p>
    </details>

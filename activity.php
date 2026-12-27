@@ -44,9 +44,12 @@ try {
     }
     [$id,$event,$outcome,$province] = $data;
     $raw=json_decode($body,true,5);
-    $version=$raw['formVersion']??1;
-    if (!is_int($version)||$version<1||$version>255) { http_response_code(400);exit; }
     if ($event === 'start') {
+        $version=$raw['formVersion']??null;
+        if ($version!==null && (!is_int($version) || !isset(screeningRegistry($db)[$version]))) {
+            http_response_code(422);
+            exit;
+        }
         $save = $db->prepare("INSERT INTO anemia_draft_activity (round_id,event_name,province_code,started_on,form_version)
             VALUES (?,'start',(SELECT code FROM anemia_province WHERE code=?),?,?)
             ON DUPLICATE KEY UPDATE round_id=round_id");
@@ -70,9 +73,13 @@ try {
             ->execute([$id,$outcome,$province,$startedOn,$round['form_version']]);
         $db->commit();
     } else {
+        // One record per displayed question, even after back navigation or retries.
+        // A late display event must never overwrite an answer.
+        $answered=str_starts_with($event,'item_') && $outcome==='answered';
+        $update=$answered?" ON DUPLICATE KEY UPDATE outcome='answered'":'';
         $save = $db->prepare("INSERT IGNORE INTO anemia_draft_activity (round_id,event_name,outcome,province_code,started_on,form_version)
             SELECT source.round_id,?,?,source.province_code,source.started_on,source.form_version FROM anemia_draft_activity source
-            WHERE source.round_id=? AND source.event_name='start'");
+            WHERE source.round_id=? AND source.event_name='start'$update");
         $save->execute([$event,$outcome,$id]);
     }
     http_response_code(204);

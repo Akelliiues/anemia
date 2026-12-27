@@ -29,6 +29,8 @@ if (in_array($view,['evaluation','activity'],true) && !$region && $identity['rol
   <p>แหล่งข้อมูล <?= $sampleMode?'ข้อมูลจำลอง':'ข้อมูลจากระบบ' ?> · จัดทำ <?= esc(workspaceThaiShortDate(date('c')).' เวลา '.date('H:i').' น.') ?></p>
  </header>
  <?php if ($provinceDocument): ?>
+  <p>รุ่นแบบประเมิน <?= esc($versionCaption) ?></p>
+  <?php if (!$sampleMode): ?><p><?= esc($provinceScoreNote) ?></p><p><?= esc($provinceEditionNote) ?></p><?php endif; ?>
   <table class="report-province-table">
    <thead>
     <tr><th rowspan="2" scope="col">จังหวัด</th><th colspan="6" scope="colgroup">การคัดกรอง (ครั้ง)</th><th colspan="4" scope="colgroup">การส่งต่อ (คำขอ)</th></tr>
@@ -58,12 +60,7 @@ if (in_array($view,['evaluation','activity'],true) && !$region && $identity['rol
     <tr><th scope="row"><?= esc($label) ?></th><td><?= number_format((int)$activity['counts'][$key]) ?></td></tr>
    <?php endforeach; ?>
   </tbody></table>
-  <h2>จำนวนรอบที่ตอบถึงแต่ละข้อ</h2>
-  <table><thead><tr><th>ข้อ</th><th>จำนวนรอบ</th></tr></thead><tbody>
-   <?php for ($step=1;isset($activity['counts']['step_'.$step]);$step++): ?>
-    <tr><th scope="row"><?= $step ?></th><td><?= number_format((int)$activity['counts']['step_'.$step]) ?></td></tr>
-   <?php endfor; ?>
-  </tbody></table>
+  <?php require __DIR__.'/question-report.php'; ?>
   <h2>ระดับผลก่อนและหลังทบทวน</h2>
   <table><thead><tr><th>ระดับผล</th><th>ครั้งแรก</th><th>หลังทบทวน</th></tr></thead><tbody>
    <?php foreach (['low'=>'ต่ำ','medium'=>'ปานกลาง','high'=>'สูง','unknown'=>'ยังสรุปไม่ได้'] as $key=>$label): ?>
